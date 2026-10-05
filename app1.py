@@ -56,12 +56,27 @@ LINE_Y = H // 2
 
 previous_positions = {}
 
-# Stores crossing information for every car
-car_events = {}
+# Stores crossing information for every tracked object
+object_events = {}
 
-# Total counts
-cars_in = 0
-cars_out = 0
+# Total IN/OUT counts for each object type
+counts_in = {
+    "person": 0,
+    "bicycle": 0,
+    "motorcycle": 0,
+    "car": 0,
+    "bus": 0,
+    "truck": 0
+}
+
+counts_out = {
+    "person": 0,
+    "bicycle": 0,
+    "motorcycle": 0,
+    "car": 0,
+    "bus": 0,
+    "truck": 0
+}
 
 
 # =========================================================
@@ -84,7 +99,7 @@ def format_time(seconds):
 for result in model.track(
         source=VIDEO_PATH,
         stream=True,
-        classes=[2],       # 2 = car
+        classes=[0, 1, 2, 3, 5, 7],   #0 = Person,1 = Bicycle,2 = Car,3 = Motorcycle,5= bus,7 = Truck
         imgsz=640,
         persist=True,
         tracker="bytetrack.yaml"
