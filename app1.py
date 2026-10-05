@@ -35,16 +35,8 @@ print("FPS:", FPS)
 print("Total Frames:", total_frames)
 print("Video Duration:", duration, "seconds")
 
-ret, frame = cap.read()
-
-if not ret:
-    print("Error: Cannot read video")
-    cap.release()
-    exit()
-
-H, W = frame.shape[:2]
-
-cap.release()
+H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
 
 print("Width :", W)
 print("Height:", H)
