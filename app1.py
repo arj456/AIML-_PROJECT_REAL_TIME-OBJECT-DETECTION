@@ -1,5 +1,4 @@
 import cv2
-import os
 from ultralytics import YOLO
 from datetime import datetime
 
@@ -17,13 +16,7 @@ model = YOLO("yolov8s.pt")
 # 2. ONLY CHANGE THIS VIDEO NAME
 # =========================================================
 
-VIDEO_PATH ="highway_cars.mp4"
-
-# Check file exists
-if not os.path.exists(VIDEO_PATH):
-    print("ERROR: Video file not found!")
-    print("Path:", os.path.abspath(VIDEO_PATH))
-    exit()
+VIDEO_PATH ="CCTV FOOTAGE  HIGHWAY 1.mp4"
 
 
 # =========================================================
