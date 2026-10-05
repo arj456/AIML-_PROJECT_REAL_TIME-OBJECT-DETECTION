@@ -1,411 +1,801 @@
 import cv2
 from ultralytics import YOLO
+from datetime import datetime
+
 
 # =========================================================
 # 1. LOAD YOLO MODEL
 # =========================================================
+
 model = YOLO("yolov8s.pt")
-# Faster version:
+# Faster:
 # model = YOLO("yolov8n.pt")
 
 
 # =========================================================
-# 2. VIDEO PATH
+# 2. ONLY CHANGE THIS VIDEO NAME
 # =========================================================
 
 VIDEO_PATH = "CCTV FOOTAGE  HIGHWAY 1.mp4"
 
+
 # =========================================================
-# 3. VIDEO INFORMATION
+# 3. OPEN VIDEO
 # =========================================================
 
 cap = cv2.VideoCapture(VIDEO_PATH)
-frame_counter = 0
 
 if not cap.isOpened():
-    print("Error: Cannot open video")
+    print("ERROR: Cannot open video.")
     exit()
+
+
+# =========================================================
+# 4. GET VIDEO INFORMATION AUTOMATICALLY
+# =========================================================
 
 FPS = cap.get(cv2.CAP_PROP_FPS)
 
-total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-duration = total_frames / FPS
+TOTAL_FRAMES = int(
+    cap.get(cv2.CAP_PROP_FRAME_COUNT)
+)
 
-print("FPS:", FPS)
-print("Total Frames:", total_frames)
-print("Video Duration:", duration, "seconds")
+W = int(
+    cap.get(cv2.CAP_PROP_FRAME_WIDTH)
+)
 
-H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+H = int(
+    cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
+)
 
-print("Width :", W)
-print("Height:", H)
-print("FPS   :", FPS)
+
+# Safety check
+if FPS <= 0:
+    FPS = 30.0
+
+
+DURATION = TOTAL_FRAMES / FPS
+
+
+print("\n======================================")
+print("        VIDEO INFORMATION")
+print("======================================")
+
+print("Video       :", VIDEO_PATH)
+print("Width       :", W)
+print("Height      :", H)
+print("FPS         :", FPS)
+print("Total Frame :", TOTAL_FRAMES)
+print("Duration    :", round(DURATION, 2), "seconds")
+
+print("======================================\n")
 
 
 # =========================================================
-# 4. COUNTING LINE
+# 5. COUNTING LINE
 # =========================================================
+# Automatically placed at middle of video
 
 LINE_Y = H // 2
 
 
 # =========================================================
-# 5. VARIABLES
+# 6. OBJECT CLASSES
+# =========================================================
+
+CLASS_NAMES = {
+
+    0: "Person",
+    1: "Bicycle",
+    2: "Car",
+    3: "Motorcycle",
+    5: "Bus",
+    7: "Truck"
+
+}
+
+
+# =========================================================
+# 7. COUNTS
+# =========================================================
+
+counts_in = {
+    name: 0
+    for name in CLASS_NAMES.values()
+}
+
+
+counts_out = {
+    name: 0
+    for name in CLASS_NAMES.values()
+}
+
+
+# =========================================================
+# 8. TRACKING DATA
 # =========================================================
 
 previous_positions = {}
 
-# Stores crossing information for every tracked object
 object_events = {}
-
-# Total IN/OUT counts for each object type
-counts_in = {
-    "person": 0,
-    "bicycle": 0,
-    "motorcycle": 0,
-    "car": 0,
-    "bus": 0,
-    "truck": 0
-}
-
-counts_out = {
-    "person": 0,
-    "bicycle": 0,
-    "motorcycle": 0,
-    "car": 0,
-    "bus": 0,
-    "truck": 0
-}
 
 
 # =========================================================
-# 6. TIME FUNCTION
+# 9. VIDEO TIME FUNCTION
 # =========================================================
 
 def format_time(seconds):
 
     hours = int(seconds // 3600)
-    minutes = int((seconds % 3600) // 60)
-    seconds = int(seconds % 60)
 
-    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+    minutes = int(
+        (seconds % 3600) // 60
+    )
+
+    secs = int(
+        seconds % 60
+    )
+
+    return (
+        f"{hours:02d}:"
+        f"{minutes:02d}:"
+        f"{secs:02d}"
+    )
 
 
 # =========================================================
-# 7. TRACKING
+# 10. CREATE LARGE RESIZABLE WINDOW
+# =========================================================
+
+WINDOW_NAME = "AI Object Tracking & Counting"
+
+cv2.namedWindow(
+    WINDOW_NAME,
+    cv2.WINDOW_NORMAL
+)
+
+
+# =========================================================
+# 11. MAKE WINDOW LARGE
+# =========================================================
+
+# Keep original aspect ratio
+
+SCREEN_W = 1400
+SCREEN_H = 800
+
+cv2.resizeWindow(
+    WINDOW_NAME,
+    SCREEN_W,
+    SCREEN_H
+)
+
+
+# =========================================================
+# 12. FRAME COUNTER
+# =========================================================
+
+frame_counter = 0
+
+
+# =========================================================
+# 13. YOLO TRACKING
 # =========================================================
 
 for result in model.track(
+
         source=VIDEO_PATH,
+
         stream=True,
-        classes=[0, 1, 2, 3, 5, 7],   #0 = Person,1 = Bicycle,2 = Car,3 = Motorcycle,5= bus,7 = Truck
+
+        classes=[
+            0, 1, 2, 3, 5, 7
+        ],
+
         imgsz=640,
+
         persist=True,
+
         tracker="bytetrack.yaml"
+
     ):
+
+    # =====================================================
+    # CURRENT FRAME
+    # =====================================================
 
     frame = result.orig_img
 
-    # Current frame number
-    frame_number = int(
-        result.speed.get("preprocess", 0)
-    )
-
-    # Get video frame position
-    current_frame = int(
-        result.boxes.id.shape[0]
-    ) if result.boxes.id is not None else 0
+    frame_counter += 1
 
 
     # =====================================================
-    # CURRENT VIDEO TIME
+    # VIDEO TIME
     # =====================================================
 
-    video_position = result.boxes
-
-    # Use OpenCV-style approximate time from frame processing
-    # YOLO result does not directly provide frame number,
-    # so we maintain it manually below.
-
-
-    # =====================================================
-    # DETECTIONS
-    # =====================================================
-
-    if result.boxes is None or result.boxes.id is None:
-        cv2.line(
-            frame,
-            (0, LINE_Y),
-            (W, LINE_Y),
-            (0, 255, 255),
-            3
-        )
-
-        cv2.imshow(
-            "Car Tracking & Counting",
-            frame
-        )
-
-        if cv2.waitKey(1) & 0xFF == 27:
-            break
-
-        continue
-
-
-    boxes = result.boxes.xyxy.cpu().numpy()
-    ids = result.boxes.id.cpu().numpy().astype(int)
-
-
-    # =====================================================
-    # DRAW COUNTING LINE
-    # =====================================================
-
-    cv2.line(
-        frame,
-        (0, LINE_Y),
-        (W, LINE_Y),
-        (0, 255, 255),
-        3
-    )
-
-    cv2.putText(
-        frame,
-        "COUNTING LINE",
-        (20, LINE_Y - 10),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.7,
-        (0, 255, 255),
-        2
-    )
-
-
-    # =====================================================
-    # PROCESS EVERY CAR
-    # =====================================================
-
-    for box, track_id in zip(boxes, ids):
-
-        x1, y1, x2, y2 = map(int, box)
-
-        # Center point
-        center_x = int((x1 + x2) / 2)
-        center_y = int((y1 + y2) / 2)
-
-
-        # =================================================
-        # CURRENT FRAME TIME
-        # =================================================
-
-        # Get actual video position in milliseconds
-        # from the video capture is not available here,
-        # so estimate using YOLO stream frame counter.
-        #
-        # We use an internal frame counter below.
-        # =================================================
-
-
-        # =================================================
-        # FIRST TIME SEEING THIS CAR
-        # =================================================
-
-        if track_id not in previous_positions:
-
-            previous_positions[track_id] = center_y
-
-            car_events[track_id] = {
-                "status": "NOT_CROSSED",
-                "time": "--:--:--"
-            }
-
-
-        previous_y = previous_positions[track_id]
-
-
-        # =================================================
-        # CHECK LINE CROSSING
-        # =================================================
-
-        # TOP -> BOTTOM = IN
-        if previous_y < LINE_Y and center_y >= LINE_Y:
-
-            if car_events[track_id]["status"] == "NOT_CROSSED":
-
-                cars_in += 1
-
-                # Current video time
-                # Using current frame count
-                crossing_time = format_time(
-                    frame_counter / FPS
-                )
-
-                car_events[track_id] = {
-                    "status": "IN",
-                    "time": crossing_time
-                }
-
-
-        # BOTTOM -> TOP = OUT
-        elif previous_y > LINE_Y and center_y <= LINE_Y:
-
-            if car_events[track_id]["status"] == "NOT_CROSSED":
-
-                cars_out += 1
-
-                crossing_time = format_time(
-                    frame_counter / FPS
-                )
-
-                car_events[track_id] = {
-                    "status": "OUT",
-                    "time": crossing_time
-                }
-
-
-        # Update previous position
-        previous_positions[track_id] = center_y
-
-
-        # =================================================
-        # DRAW BOUNDING BOX
-        # =================================================
-
-        cv2.rectangle(
-            frame,
-            (x1, y1),
-            (x2, y2),
-            (0, 255, 0),
-            2
-        )
-
-
-        # =================================================
-        # LABEL ABOVE BOUNDING BOX
-        # =================================================
-
-        if track_id in car_events:
-
-            status = car_events[track_id]["status"]
-            crossing_time = car_events[track_id]["time"]
-
-        else:
-
-            status = "TRACKING"
-            crossing_time = "--:--:--"
-
-
-        if status == "NOT_CROSSED":
-
-            label = f"Car ID: {track_id}"
-
-        else:
-
-            label = (
-                f"Car ID: {track_id} | "
-                f"{status} {crossing_time}"
-            )
-
-
-        # Label background
-        (text_w, text_h), baseline = cv2.getTextSize(
-            label,
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            2
-        )
-
-        label_y = max(y1 - 10, text_h + 10)
-
-        cv2.rectangle(
-            frame,
-            (x1, label_y - text_h - 8),
-            (x1 + text_w + 5, label_y + baseline - 5),
-            (0, 0, 0),
-            -1
-        )
-
-
-        # Text
-        cv2.putText(
-            frame,
-            label,
-            (x1 + 2, label_y - 5),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            (0, 255, 255),
-            2
-        )
-
-
-        # =================================================
-        # DRAW CENTER POINT
-        # =================================================
-
-        cv2.circle(
-            frame,
-            (center_x, center_y),
-            4,
-            (0, 0, 255),
-            -1
-        )
-
-
-    # =====================================================
-    # DISPLAY TOTAL COUNTS
-    # =====================================================
-
-    cv2.putText(
-        frame,
-        f"Cars IN  : {cars_in}",
-        (30, 40),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.8,
-        (0, 255, 0),
-        2
-    )
-
-    cv2.putText(
-        frame,
-        f"Cars OUT : {cars_out}",
-        (30, 75),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.8,
-        (0, 0, 255),
-        2
-    )
-
-
-    # =====================================================
-    # DISPLAY VIDEO TIME
-    # =====================================================
-
-    current_time = format_time(
+    video_seconds = (
         frame_counter / FPS
     )
 
-    cv2.putText(
-        frame,
-        f"Video Time: {current_time}",
-        (W - 300, 40),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.7,
-        (255, 255, 255),
-        2
+    video_time = format_time(
+        video_seconds
     )
 
 
     # =====================================================
-    # SHOW
+    # REAL CURRENT TIME
+    # =====================================================
+
+    real_time = datetime.now().strftime(
+        "%H:%M:%S"
+    )
+
+
+    # =====================================================
+    # COUNTING LINE
+    # =====================================================
+
+    cv2.line(
+
+        frame,
+
+        (0, LINE_Y),
+
+        (W, LINE_Y),
+
+        (0, 255, 255),
+
+        3
+
+    )
+
+
+    cv2.putText(
+
+        frame,
+
+        "COUNTING LINE",
+
+        (20, LINE_Y - 10),
+
+        cv2.FONT_HERSHEY_SIMPLEX,
+
+        0.7,
+
+        (0, 255, 255),
+
+        2
+
+    )
+
+
+    # =====================================================
+    # GET DETECTIONS
+    # =====================================================
+
+    if (
+
+        result.boxes is not None
+
+        and result.boxes.id is not None
+
+    ):
+
+        boxes = (
+            result.boxes.xyxy
+            .cpu()
+            .numpy()
+        )
+
+
+        track_ids = (
+            result.boxes.id
+            .cpu()
+            .numpy()
+            .astype(int)
+        )
+
+
+        class_ids = (
+            result.boxes.cls
+            .cpu()
+            .numpy()
+            .astype(int)
+        )
+
+
+        # =================================================
+        # PROCESS EVERY OBJECT
+        # =================================================
+
+        for box, track_id, class_id in zip(
+
+            boxes,
+
+            track_ids,
+
+            class_ids
+
+        ):
+
+            object_name = CLASS_NAMES.get(
+
+                class_id,
+
+                "Unknown"
+
+            )
+
+
+            # -------------------------------------------------
+            # BOX
+            # -------------------------------------------------
+
+            x1, y1, x2, y2 = map(
+                int,
+                box
+            )
+
+
+            # -------------------------------------------------
+            # CENTER
+            # -------------------------------------------------
+
+            center_x = int(
+                (x1 + x2) / 2
+            )
+
+            center_y = int(
+                (y1 + y2) / 2
+            )
+
+
+            # =================================================
+            # NEW OBJECT
+            # =================================================
+
+            if track_id not in previous_positions:
+
+                previous_positions[
+                    track_id
+                ] = center_y
+
+
+                object_events[
+                    track_id
+                ] = {
+
+                    "class": object_name,
+
+                    "status": "TRACKING",
+
+                    "video_time": "--:--:--",
+
+                    "real_time": "--:--:--"
+
+                }
+
+
+            previous_y = previous_positions[
+                track_id
+            ]
+
+
+            # =================================================
+            # TOP -> BOTTOM = IN
+            # =================================================
+
+            if (
+
+                previous_y < LINE_Y
+
+                and center_y >= LINE_Y
+
+            ):
+
+                if (
+
+                    object_events[
+                        track_id
+                    ]["status"] == "TRACKING"
+
+                ):
+
+                    event_video_time = format_time(
+                        frame_counter / FPS
+                    )
+
+                    event_real_time = (
+                        datetime.now().strftime(
+                            "%H:%M:%S"
+                        )
+                    )
+
+
+                    counts_in[
+                        object_name
+                    ] += 1
+
+
+                    object_events[
+                        track_id
+                    ] = {
+
+                        "class": object_name,
+
+                        "status": "IN",
+
+                        "video_time":
+                            event_video_time,
+
+                        "real_time":
+                            event_real_time
+
+                    }
+
+
+            # =================================================
+            # BOTTOM -> TOP = OUT
+            # =================================================
+
+            elif (
+
+                previous_y > LINE_Y
+
+                and center_y <= LINE_Y
+
+            ):
+
+                if (
+
+                    object_events[
+                        track_id
+                    ]["status"] == "TRACKING"
+
+                ):
+
+                    event_video_time = format_time(
+                        frame_counter / FPS
+                    )
+
+                    event_real_time = (
+                        datetime.now().strftime(
+                            "%H:%M:%S"
+                        )
+                    )
+
+
+                    counts_out[
+                        object_name
+                    ] += 1
+
+
+                    object_events[
+                        track_id
+                    ] = {
+
+                        "class": object_name,
+
+                        "status": "OUT",
+
+                        "video_time":
+                            event_video_time,
+
+                        "real_time":
+                            event_real_time
+
+                    }
+
+
+            # =================================================
+            # UPDATE POSITION
+            # =================================================
+
+            previous_positions[
+                track_id
+            ] = center_y
+
+
+            # =================================================
+            # DRAW BOX
+            # =================================================
+
+            cv2.rectangle(
+
+                frame,
+
+                (x1, y1),
+
+                (x2, y2),
+
+                (0, 255, 0),
+
+                2
+
+            )
+
+
+            # =================================================
+            # EVENT INFORMATION
+            # =================================================
+
+            event = object_events[
+                track_id
+            ]
+
+
+            status = event[
+                "status"
+            ]
+
+            event_video_time = event[
+                "video_time"
+            ]
+
+            event_real_time = event[
+                "real_time"
+            ]
+
+
+            # =================================================
+            # LABEL
+            # =================================================
+
+            if status == "TRACKING":
+
+                label = (
+
+                    f"{object_name} "
+
+                    f"ID:{track_id}"
+
+                )
+
+            else:
+
+                label = (
+
+                    f"{object_name} "
+
+                    f"ID:{track_id} "
+
+                    f"{status} "
+
+                    f"V:{event_video_time} "
+
+                    f"C:{event_real_time}"
+
+                )
+
+
+            # =================================================
+            # LABEL BACKGROUND
+            # =================================================
+
+            (
+                text_w,
+                text_h
+            ), baseline = cv2.getTextSize(
+
+                label,
+
+                cv2.FONT_HERSHEY_SIMPLEX,
+
+                0.50,
+
+                2
+
+            )
+
+
+            label_y = max(
+
+                y1 - 10,
+
+                text_h + 10
+
+            )
+
+
+            cv2.rectangle(
+
+                frame,
+
+                (
+                    x1,
+                    label_y - text_h - 8
+                ),
+
+                (
+                    x1 + text_w + 8,
+
+                    label_y + baseline - 5
+                ),
+
+                (0, 0, 0),
+
+                -1
+
+            )
+
+
+            # =================================================
+            # LABEL TEXT
+            # =================================================
+
+            cv2.putText(
+
+                frame,
+
+                label,
+
+                (
+                    x1 + 3,
+                    label_y - 5
+                ),
+
+                cv2.FONT_HERSHEY_SIMPLEX,
+
+                0.50,
+
+                (0, 255, 255),
+
+                2
+
+            )
+
+
+            # =================================================
+            # CENTER POINT
+            # =================================================
+
+            cv2.circle(
+
+                frame,
+
+                (
+                    center_x,
+                    center_y
+                ),
+
+                4,
+
+                (0, 0, 255),
+
+                -1
+
+            )
+
+
+    # =====================================================
+    # LIVE COUNT PANEL
+    # =====================================================
+
+    panel_y = 35
+
+
+    cv2.putText(
+
+        frame,
+
+        "LIVE OBJECT COUNT",
+
+        (20, panel_y),
+
+        cv2.FONT_HERSHEY_SIMPLEX,
+
+        0.65,
+
+        (0, 255, 255),
+
+        2
+
+    )
+
+
+    panel_y += 28
+
+
+    for object_name in CLASS_NAMES.values():
+
+        text = (
+
+            f"{object_name}: "
+
+            f"IN {counts_in[object_name]} "
+
+            f"| OUT {counts_out[object_name]}"
+
+        )
+
+
+        cv2.putText(
+
+            frame,
+
+            text,
+
+            (20, panel_y),
+
+            cv2.FONT_HERSHEY_SIMPLEX,
+
+            0.50,
+
+            (255, 255, 255),
+
+            2
+
+        )
+
+
+        panel_y += 25
+
+
+    # =====================================================
+    # VIDEO TIME
+    # =====================================================
+
+    cv2.putText(
+
+        frame,
+
+        f"Video Time: {video_time}",
+
+        (W - 310, 35),
+
+        cv2.FONT_HERSHEY_SIMPLEX,
+
+        0.65,
+
+        (255, 255, 255),
+
+        2
+
+    )
+
+
+    # =====================================================
+    # REAL CURRENT TIME
+    # =====================================================
+
+    cv2.putText(
+
+        frame,
+
+        f"Current Time: {real_time}",
+
+        (W - 310, 65),
+
+        cv2.FONT_HERSHEY_SIMPLEX,
+
+        0.65,
+
+        (255, 255, 255),
+
+        2
+
+    )
+
+
+    # =====================================================
+    # DISPLAY VIDEO
     # =====================================================
 
     cv2.imshow(
-        "Car Tracking & Counting",
+
+        WINDOW_NAME,
+
         frame
+
     )
 
 
-    # ESC
+    # =====================================================
+    # ESC = EXIT
+    # =====================================================
+
     if cv2.waitKey(1) & 0xFF == 27:
+
         break
 
 
@@ -413,9 +803,32 @@ for result in model.track(
 # CLOSE
 # =========================================================
 
+cap.release()
+
 cv2.destroyAllWindows()
 
-print("\n========== FINAL RESULT ==========")
-print("Cars IN :", cars_in)
-print("Cars OUT:", cars_out)
-print("==================================")
+
+# =========================================================
+# FINAL RESULT
+# =========================================================
+
+print("\n")
+print("==============================================")
+print("             FINAL RESULT")
+print("==============================================")
+
+
+for object_name in CLASS_NAMES.values():
+
+    print(
+
+        f"{object_name:<12}"
+
+        f" IN: {counts_in[object_name]:<5}"
+
+        f" OUT: {counts_out[object_name]}"
+
+    )
+
+
+print("==============================================")
