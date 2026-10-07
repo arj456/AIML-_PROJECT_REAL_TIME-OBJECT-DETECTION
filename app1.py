@@ -14,15 +14,13 @@ model = YOLO("yolov8s.pt")
 
 
 # =========================================================
-# 2. MULTIPLE VIDEO NAMES
+# 2. MULTIPLE VIDEO FILES
 # =========================================================
 
 VIDEO_PATHS = [
 
-    "CCTV FOOTAGE HIGHWAY 1.mp4",
-
+    "CCTV FOOTAGE  HIGHWAY 1.mp4",
     "highway_car.mp4",
-
     "highway_car2.mp4"
 
 ]
@@ -45,7 +43,20 @@ CLASS_NAMES = {
 
 
 # =========================================================
-# 4. VIDEO TIME FUNCTION
+# 4. COLOUR SETTINGS
+# OpenCV uses BGR format
+# =========================================================
+
+BOX_COLOR = (0, 255, 0)             # Green
+COUNTING_LINE_COLOR = (0, 0, 255)  # Red
+EVENT_TEXT_COLOR = (0, 255, 255)   # Yellow
+NORMAL_TEXT_COLOR = (255, 255, 255) # White
+CENTER_POINT_COLOR = (255, 0, 0)   # Blue
+BLACK = (0, 0, 0)
+
+
+# =========================================================
+# 5. VIDEO TIME FUNCTION
 # =========================================================
 
 def format_time(seconds):
@@ -68,29 +79,34 @@ def format_time(seconds):
 
 
 # =========================================================
-# 5. PROCESS ONE VIDEO
+# 6. PROCESS ONE VIDEO
 # =========================================================
 
 def process_video(VIDEO_PATH):
 
+    print("\n")
+    print("==============================================")
+    print("PROCESSING VIDEO")
+    print("==============================================")
+    print("Video:", VIDEO_PATH)
+
+
     # =====================================================
-    # 5.1 OPEN VIDEO
+    # OPEN VIDEO
     # =====================================================
 
     cap = cv2.VideoCapture(VIDEO_PATH)
 
     if not cap.isOpened():
 
-        print(
-            "\nERROR: Cannot open video:",
-            VIDEO_PATH
-        )
+        print("ERROR: Cannot open video.")
+        print("Skipping:", VIDEO_PATH)
 
         return
 
 
     # =====================================================
-    # 5.2 GET VIDEO INFORMATION
+    # GET VIDEO INFORMATION
     # =====================================================
 
     FPS = cap.get(
@@ -117,7 +133,7 @@ def process_video(VIDEO_PATH):
 
 
     # =====================================================
-    # 5.3 SAFETY CHECK
+    # SAFETY CHECK
     # =====================================================
 
     if FPS <= 0:
@@ -125,69 +141,46 @@ def process_video(VIDEO_PATH):
         FPS = 30.0
 
 
-    DURATION = (
-        TOTAL_FRAMES / FPS
-    )
+    DURATION = TOTAL_FRAMES / FPS
 
 
     # =====================================================
-    # 5.4 PRINT VIDEO INFORMATION
+    # PRINT VIDEO INFORMATION
     # =====================================================
 
-    print("\n")
-    print("==============================================")
-    print("             VIDEO INFORMATION")
-    print("==============================================")
-
-    print(
-        "Video       :",
-        VIDEO_PATH
-    )
-
-    print(
-        "Width       :",
-        W
-    )
-
-    print(
-        "Height      :",
-        H
-    )
-
-    print(
-        "FPS         :",
-        FPS
-    )
-
-    print(
-        "Total Frame :",
-        TOTAL_FRAMES
-    )
-
-    print(
-        "Duration    :",
-        round(DURATION, 2),
-        "seconds"
-    )
-
-    print("==============================================")
+    print("----------------------------------------------")
+    print("Width       :", W)
+    print("Height      :", H)
+    print("FPS         :", round(FPS, 2))
+    print("Total Frame :", TOTAL_FRAMES)
+    print("Duration    :", round(DURATION, 2), "seconds")
+    print("----------------------------------------------")
 
 
     # =====================================================
-    # 6. COUNTING LINE
+    # CLOSE CAP
+    #
+    # YOLO will open the video itself during tracking.
+    # We only used cap for video information.
+    # =====================================================
+
+    cap.release()
+
+
+    # =====================================================
+    # COUNTING LINE
     # =====================================================
 
     LINE_Y = H // 2
 
 
     # =====================================================
-    # 7. RESET COUNTS FOR CURRENT VIDEO
+    # COUNTS
     # =====================================================
 
     counts_in = {
 
         name: 0
-
         for name in CLASS_NAMES.values()
 
     }
@@ -196,14 +189,13 @@ def process_video(VIDEO_PATH):
     counts_out = {
 
         name: 0
-
         for name in CLASS_NAMES.values()
 
     }
 
 
     # =====================================================
-    # 8. TRACKING DATA
+    # TRACKING DATA
     # =====================================================
 
     previous_positions = {}
@@ -212,12 +204,13 @@ def process_video(VIDEO_PATH):
 
 
     # =====================================================
-    # 9. WINDOW
+    # WINDOW
     # =====================================================
 
     WINDOW_NAME = (
         "AI Object Tracking & Counting"
     )
+
 
     cv2.namedWindow(
         WINDOW_NAME,
@@ -225,25 +218,22 @@ def process_video(VIDEO_PATH):
     )
 
 
-    SCREEN_W = 1400
-    SCREEN_H = 800
-
     cv2.resizeWindow(
         WINDOW_NAME,
-        SCREEN_W,
-        SCREEN_H
+        1400,
+        800
     )
 
 
     # =====================================================
-    # 10. FRAME COUNTER
+    # FRAME COUNTER
     # =====================================================
 
     frame_counter = 0
 
 
     # =====================================================
-    # 11. YOLO TRACKING
+    # YOLO TRACKING
     # =====================================================
 
     for result in model.track(
@@ -269,8 +259,9 @@ def process_video(VIDEO_PATH):
 
     ):
 
+
         # =================================================
-        # 11.1 CURRENT FRAME
+        # CURRENT FRAME
         # =================================================
 
         frame = result.orig_img
@@ -279,7 +270,7 @@ def process_video(VIDEO_PATH):
 
 
         # =================================================
-        # 11.2 VIDEO TIME
+        # VIDEO TIME
         # =================================================
 
         video_seconds = (
@@ -292,7 +283,7 @@ def process_video(VIDEO_PATH):
 
 
         # =================================================
-        # 11.3 REAL CURRENT TIME
+        # CURRENT REAL TIME
         # =================================================
 
         real_time = datetime.now().strftime(
@@ -301,7 +292,7 @@ def process_video(VIDEO_PATH):
 
 
         # =================================================
-        # 11.4 COUNTING LINE
+        # COUNTING LINE
         # =================================================
 
         cv2.line(
@@ -312,7 +303,7 @@ def process_video(VIDEO_PATH):
 
             (W, LINE_Y),
 
-            (0, 255, 255),
+            COUNTING_LINE_COLOR,
 
             3
 
@@ -325,16 +316,13 @@ def process_video(VIDEO_PATH):
 
             "COUNTING LINE",
 
-            (
-                20,
-                LINE_Y - 10
-            ),
+            (20, LINE_Y - 10),
 
             cv2.FONT_HERSHEY_SIMPLEX,
 
             0.7,
 
-            (0, 255, 255),
+            COUNTING_LINE_COLOR,
 
             2
 
@@ -342,7 +330,7 @@ def process_video(VIDEO_PATH):
 
 
         # =================================================
-        # 11.5 GET DETECTIONS
+        # GET DETECTIONS
         # =================================================
 
         if (
@@ -353,52 +341,60 @@ def process_video(VIDEO_PATH):
 
         ):
 
-            boxes = (
 
+            # =============================================
+            # BOXES
+            # =============================================
+
+            boxes = (
                 result.boxes.xyxy
                 .cpu()
                 .numpy()
-
             )
 
 
-            track_ids = (
+            # =============================================
+            # TRACK IDS
+            # =============================================
 
+            track_ids = (
                 result.boxes.id
                 .cpu()
                 .numpy()
                 .astype(int)
-
             )
 
 
-            class_ids = (
+            # =============================================
+            # CLASS IDS
+            # =============================================
 
+            class_ids = (
                 result.boxes.cls
                 .cpu()
                 .numpy()
                 .astype(int)
-
             )
 
 
-            # =================================================
-            # 11.6 PROCESS EVERY OBJECT
-            # =================================================
+            # =============================================
+            # PROCESS EVERY OBJECT
+            # =============================================
 
-            for (
-
-                box,
-                track_id,
-                class_id
-
-            ) in zip(
+            for box, track_id, class_id in zip(
 
                 boxes,
+
                 track_ids,
+
                 class_ids
 
             ):
+
+
+                # =========================================
+                # OBJECT NAME
+                # =========================================
 
                 object_name = CLASS_NAMES.get(
 
@@ -409,9 +405,9 @@ def process_video(VIDEO_PATH):
                 )
 
 
-                # =================================================
-                # 11.7 BOX COORDINATES
-                # =================================================
+                # =========================================
+                # BOX COORDINATES
+                # =========================================
 
                 x1, y1, x2, y2 = map(
                     int,
@@ -419,9 +415,9 @@ def process_video(VIDEO_PATH):
                 )
 
 
-                # =================================================
-                # 11.8 CENTER POINT
-                # =================================================
+                # =========================================
+                # CENTER POINT
+                # =========================================
 
                 center_x = int(
                     (x1 + x2) / 2
@@ -432,11 +428,12 @@ def process_video(VIDEO_PATH):
                 )
 
 
-                # =================================================
-                # 11.9 NEW OBJECT
-                # =================================================
+                # =========================================
+                # NEW OBJECT
+                # =========================================
 
                 if track_id not in previous_positions:
+
 
                     previous_positions[
                         track_id
@@ -462,13 +459,17 @@ def process_video(VIDEO_PATH):
                     }
 
 
+                # =========================================
+                # PREVIOUS POSITION
+                # =========================================
+
                 previous_y = previous_positions[
                     track_id
                 ]
 
 
                 # =================================================
-                # 11.10 TOP -> BOTTOM = IN
+                # TOP -> BOTTOM = IN
                 # =================================================
 
                 if (
@@ -479,18 +480,20 @@ def process_video(VIDEO_PATH):
 
                 ):
 
+
                     if (
 
                         object_events[
                             track_id
-                        ]["status"]
-
-                        == "TRACKING"
+                        ]["status"] == "TRACKING"
 
                     ):
 
+
                         event_video_time = format_time(
+
                             frame_counter / FPS
+
                         )
 
 
@@ -526,7 +529,7 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.11 BOTTOM -> TOP = OUT
+                # BOTTOM -> TOP = OUT
                 # =================================================
 
                 elif (
@@ -537,18 +540,20 @@ def process_video(VIDEO_PATH):
 
                 ):
 
+
                     if (
 
                         object_events[
                             track_id
-                        ]["status"]
-
-                        == "TRACKING"
+                        ]["status"] == "TRACKING"
 
                     ):
 
+
                         event_video_time = format_time(
+
                             frame_counter / FPS
+
                         )
 
 
@@ -584,7 +589,7 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.12 UPDATE POSITION
+                # UPDATE POSITION
                 # =================================================
 
                 previous_positions[
@@ -593,24 +598,18 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.13 DRAW BOUNDING BOX
+                # DRAW BOUNDING BOX
                 # =================================================
 
                 cv2.rectangle(
 
                     frame,
 
-                    (
-                        x1,
-                        y1
-                    ),
+                    (x1, y1),
 
-                    (
-                        x2,
-                        y2
-                    ),
+                    (x2, y2),
 
-                    (0, 255, 0),
+                    BOX_COLOR,
 
                     2
 
@@ -618,7 +617,7 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.14 EVENT INFORMATION
+                # GET EVENT INFORMATION
                 # =================================================
 
                 event = object_events[
@@ -642,10 +641,11 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.15 LABEL
+                # CREATE LABEL
                 # =================================================
 
                 if status == "TRACKING":
+
 
                     label = (
 
@@ -655,7 +655,14 @@ def process_video(VIDEO_PATH):
 
                     )
 
+
+                    text_color = (
+                        NORMAL_TEXT_COLOR
+                    )
+
+
                 else:
+
 
                     label = (
 
@@ -672,8 +679,13 @@ def process_video(VIDEO_PATH):
                     )
 
 
+                    text_color = (
+                        EVENT_TEXT_COLOR
+                    )
+
+
                 # =================================================
-                # 11.16 LABEL SIZE
+                # LABEL SIZE
                 # =================================================
 
                 (
@@ -692,6 +704,10 @@ def process_video(VIDEO_PATH):
                 )
 
 
+                # =================================================
+                # LABEL POSITION
+                # =================================================
+
                 label_y = max(
 
                     y1 - 10,
@@ -702,7 +718,7 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.17 LABEL BACKGROUND
+                # LABEL BACKGROUND
                 # =================================================
 
                 cv2.rectangle(
@@ -710,16 +726,22 @@ def process_video(VIDEO_PATH):
                     frame,
 
                     (
+
                         x1,
+
                         label_y - text_h - 8
+
                     ),
 
                     (
+
                         x1 + text_w + 8,
+
                         label_y + baseline - 5
+
                     ),
 
-                    (0, 0, 0),
+                    BLACK,
 
                     -1
 
@@ -727,7 +749,7 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.18 LABEL TEXT
+                # LABEL TEXT
                 # =================================================
 
                 cv2.putText(
@@ -737,15 +759,18 @@ def process_video(VIDEO_PATH):
                     label,
 
                     (
+
                         x1 + 3,
+
                         label_y - 5
+
                     ),
 
                     cv2.FONT_HERSHEY_SIMPLEX,
 
                     0.50,
 
-                    (0, 255, 255),
+                    text_color,
 
                     2
 
@@ -753,7 +778,7 @@ def process_video(VIDEO_PATH):
 
 
                 # =================================================
-                # 11.19 CENTER POINT
+                # CENTER POINT
                 # =================================================
 
                 cv2.circle(
@@ -761,13 +786,16 @@ def process_video(VIDEO_PATH):
                     frame,
 
                     (
+
                         center_x,
+
                         center_y
+
                     ),
 
                     4,
 
-                    (0, 0, 255),
+                    CENTER_POINT_COLOR,
 
                     -1
 
@@ -775,7 +803,7 @@ def process_video(VIDEO_PATH):
 
 
         # =====================================================
-        # 12. LIVE COUNT PANEL
+        # LIVE COUNT PANEL
         # =====================================================
 
         panel_y = 35
@@ -787,16 +815,13 @@ def process_video(VIDEO_PATH):
 
             "LIVE OBJECT COUNT",
 
-            (
-                20,
-                panel_y
-            ),
+            (20, panel_y),
 
             cv2.FONT_HERSHEY_SIMPLEX,
 
             0.65,
 
-            (0, 255, 255),
+            EVENT_TEXT_COLOR,
 
             2
 
@@ -807,6 +832,7 @@ def process_video(VIDEO_PATH):
 
 
         for object_name in CLASS_NAMES.values():
+
 
             text = (
 
@@ -825,16 +851,13 @@ def process_video(VIDEO_PATH):
 
                 text,
 
-                (
-                    20,
-                    panel_y
-                ),
+                (20, panel_y),
 
                 cv2.FONT_HERSHEY_SIMPLEX,
 
                 0.50,
 
-                (255, 255, 255),
+                NORMAL_TEXT_COLOR,
 
                 2
 
@@ -845,7 +868,7 @@ def process_video(VIDEO_PATH):
 
 
         # =====================================================
-        # 13. VIDEO TIME
+        # VIDEO TIME
         # =====================================================
 
         cv2.putText(
@@ -854,16 +877,13 @@ def process_video(VIDEO_PATH):
 
             f"Video Time: {video_time}",
 
-            (
-                W - 310,
-                35
-            ),
+            (W - 310, 35),
 
             cv2.FONT_HERSHEY_SIMPLEX,
 
             0.65,
 
-            (255, 255, 255),
+            NORMAL_TEXT_COLOR,
 
             2
 
@@ -871,7 +891,7 @@ def process_video(VIDEO_PATH):
 
 
         # =====================================================
-        # 14. REAL CURRENT TIME
+        # CURRENT TIME
         # =====================================================
 
         cv2.putText(
@@ -880,16 +900,13 @@ def process_video(VIDEO_PATH):
 
             f"Current Time: {real_time}",
 
-            (
-                W - 310,
-                65
-            ),
+            (W - 310, 65),
 
             cv2.FONT_HERSHEY_SIMPLEX,
 
             0.65,
 
-            (255, 255, 255),
+            NORMAL_TEXT_COLOR,
 
             2
 
@@ -897,7 +914,30 @@ def process_video(VIDEO_PATH):
 
 
         # =====================================================
-        # 15. DISPLAY VIDEO
+        # VIDEO NAME
+        # =====================================================
+
+        cv2.putText(
+
+            frame,
+
+            f"Video: {VIDEO_PATH}",
+
+            (20, H - 20),
+
+            cv2.FONT_HERSHEY_SIMPLEX,
+
+            0.55,
+
+            NORMAL_TEXT_COLOR,
+
+            2
+
+        )
+
+
+        # =====================================================
+        # DISPLAY VIDEO
         # =====================================================
 
         cv2.imshow(
@@ -910,12 +950,13 @@ def process_video(VIDEO_PATH):
 
 
         # =====================================================
-        # 16. ESC = STOP
+        # ESC = STOP EVERYTHING
         # =====================================================
 
-        if cv2.waitKey(1) & 0xFF == 27:
+        key = cv2.waitKey(1) & 0xFF
 
-            cap.release()
+
+        if key == 27:
 
             cv2.destroyAllWindows()
 
@@ -923,30 +964,17 @@ def process_video(VIDEO_PATH):
 
 
     # =====================================================
-    # 17. CLOSE CURRENT VIDEO
-    # =====================================================
-
-    cap.release()
-
-    cv2.destroyAllWindows()
-
-
-    # =====================================================
-    # 18. FINAL RESULT FOR CURRENT VIDEO
+    # FINAL RESULT FOR THIS VIDEO
     # =====================================================
 
     print("\n")
-
     print("==============================================")
-    print("             FINAL RESULT")
+    print("FINAL RESULT")
     print("==============================================")
 
-    print(
-        "Video:",
-        VIDEO_PATH
-    )
+    print("Video:", VIDEO_PATH)
 
-    print("==============================================")
+    print("----------------------------------------------")
 
 
     for object_name in CLASS_NAMES.values():
@@ -965,34 +993,32 @@ def process_video(VIDEO_PATH):
     print("==============================================")
 
 
+    # =====================================================
+    # CLOSE WINDOW
+    # =====================================================
+
+    cv2.destroyAllWindows()
+
 
 # =========================================================
-# 19. RUN ALL VIDEOS ONE BY ONE
+# 7. PROCESS ALL VIDEOS
 # =========================================================
 
 for VIDEO_PATH in VIDEO_PATHS:
 
-    print("\n")
-
-    print("##############################################")
-
-    print(
-        "STARTING VIDEO:",
+    process_video(
         VIDEO_PATH
     )
 
-    print("##############################################")
-
-
-    process_video(VIDEO_PATH)
-
 
 # =========================================================
-# 20. ALL VIDEOS COMPLETED
+# 8. ALL VIDEOS COMPLETED
 # =========================================================
+
+cv2.destroyAllWindows()
+
 
 print("\n")
-
 print("==============================================")
-print("          ALL VIDEOS COMPLETED")
+print("ALL VIDEOS PROCESSED SUCCESSFULLY")
 print("==============================================")
