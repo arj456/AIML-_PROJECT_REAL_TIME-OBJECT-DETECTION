@@ -13,22 +13,25 @@ model = YOLO("yolov8s.pt")
 
 
 # =========================================================
-# 2. ONLY CHANGE THIS VIDEO NAME
+# 2. MULTIPLE VIDEO NAME
 # =========================================================
 
-VIDEO_PATH ="CCTV FOOTAGE  HIGHWAY 1.mp4"
-
-
+VIDEO_PATH = [
+    "CCTV FOOTAGE  HIGHWAY 1.mp4",
+    "highway_car.mp4",
+    "highway_car2.mp4"
+]
+#=========================================================
+#*PROCESS ONE VIDEO
+def process_video(VIDEO_PATH):
 # =========================================================
 # 3. OPEN VIDEO
-# =========================================================
-
-cap = cv2.VideoCapture(VIDEO_PATH)
-
-if not cap.isOpened():
-    print("ERROR: Cannot open video.")
-    exit()
-
+# ========================================================
+    cap = cv2.VideoCapture(VIDEO_PATH)
+    
+    if not cap.isOpened():
+        print("ERROR: Cannot open video.",VIDEO_PATH)
+        return
 
 # =========================================================
 # 4. GET VIDEO INFORMATION AUTOMATICALLY
@@ -831,4 +834,20 @@ for object_name in CLASS_NAMES.values():
     )
 
 
+print("==============================================")
+
+# =========================================================
+# RUN ALL VIDEOS ONE BY ONE
+# =========================================================
+
+for VIDEO_PATH in VIDEO_PATHS:
+
+    print("\n")
+    print("STARTING VIDEO:", VIDEO_PATH)
+
+    process_video(VIDEO_PATH)
+
+
+print("\n==============================================")
+print("ALL VIDEOS COMPLETED")
 print("==============================================")
