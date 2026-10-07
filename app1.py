@@ -18,8 +18,6 @@ model = YOLO("yolov8s.pt")
 # =========================================================
 
 VIDEO_PATHS = [
-
-    "CCTV FOOTAGE  HIGHWAY 1.mp4",
     "highway_car.mp4",
     "highway_car2.mp4"
 
@@ -50,7 +48,7 @@ CLASS_NAMES = {
 BOX_COLOR = (0, 255, 0)             # Green
 COUNTING_LINE_COLOR = (0, 0, 255)  # Red
 EVENT_TEXT_COLOR = (0, 255, 255)   # Yellow
-NORMAL_TEXT_COLOR = (255, 255, 255) # White
+NORMAL_TEXT_COLOR = (255, 0, 255) # PINK
 CENTER_POINT_COLOR = (255, 0, 0)   # Blue
 BLACK = (0, 0, 0)
 
