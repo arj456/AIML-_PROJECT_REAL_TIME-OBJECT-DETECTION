@@ -1,8 +1,20 @@
 import cv2
+import os
+import getpass
+from dotenv import load_dotenv
 from ultralytics import YOLO
 from datetime import datetime
 
+load_dotenv()
+PASSWORD = os.getenv("APP_PASSWORD")
 
+user_password = getpass.getpass("Enter Password: ")
+
+if user_password != PASSWORD:
+    print("Wrong Password!")
+    exit()
+
+print("Password Correct!")
 # =========================================================
 # 1. LOAD YOLO MODEL
 # =========================================================
