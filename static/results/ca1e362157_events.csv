@@ -1,0 +1,24 @@
+﻿video,track_id,object,direction,video_time,recorded_at
+mall_counting.mp4,5,Person,IN,00:00:00,2026-12-16 22:44:17
+mall_counting.mp4,4,Person,OUT,00:00:00,2026-12-16 22:44:18
+mall_counting.mp4,8,Person,IN,00:00:01,2026-12-16 22:44:28
+mall_counting.mp4,3,Person,OUT,00:00:01,2026-12-16 22:44:28
+mall_counting.mp4,32,Person,OUT,00:00:02,2026-12-16 22:44:35
+mall_counting.mp4,13,Person,IN,00:00:03,2026-12-16 22:44:44
+mall_counting.mp4,2,Person,OUT,00:00:04,2026-12-16 22:44:50
+mall_counting.mp4,17,Person,IN,00:00:05,2026-12-16 22:44:55
+mall_counting.mp4,9,Person,IN,00:00:05,2026-12-16 22:44:56
+mall_counting.mp4,24,Person,IN,00:00:05,2026-12-16 22:44:59
+mall_counting.mp4,20,Person,OUT,00:00:06,2026-12-16 22:45:02
+mall_counting.mp4,62,Person,OUT,00:00:06,2026-12-16 22:45:05
+mall_counting.mp4,48,Person,IN,00:00:06,2026-12-16 22:45:08
+mall_counting.mp4,85,Person,OUT,00:00:06,2026-12-16 22:45:08
+mall_counting.mp4,23,Person,IN,00:00:07,2026-12-16 22:45:10
+mall_counting.mp4,96,Person,OUT,00:00:07,2026-12-16 22:45:17
+mall_counting.mp4,30,Person,IN,00:00:08,2026-12-16 22:45:20
+mall_counting.mp4,33,Person,OUT,00:00:09,2026-12-16 22:45:28
+mall_counting.mp4,222,Person,OUT,00:00:09,2026-12-16 22:45:31
+mall_counting.mp4,26,Person,IN,00:00:10,2026-12-16 22:45:40
+mall_counting.mp4,239,Person,IN,00:00:11,2026-12-16 22:45:43
+mall_counting.mp4,106,Person,IN,00:00:11,2026-12-16 22:45:45
+mall_counting.mp4,205,Person,OUT,00:00:12,2026-12-16 22:45:56
