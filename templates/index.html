@@ -3,78 +3,596 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07111f">
 
-<title>AI Traffic Detection System</title>
+<title>Smart City AI | Traffic Intelligence</title>
 
 <style>
+:root {
+    --bg:#07111f;
+    --sidebar:#0b192a;
+    --panel:#101f32;
+    --panel2:#142941;
+    --border:#263d56;
+    --blue:#22c8f5;
+    --cyan:#00e0ff;
+    --muted:#8da3ba;
+    --green:#4ade80;
+    --red:#fb7185;
+    --white:#edf6ff;
+}
+
 * {
-    box-sizing: border-box;
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Inter,Segoe UI,Arial,sans-serif;
 }
 
 body {
-    margin: 0;
-    padding: 20px;
-    background: #101827;
-    color: white;
-    font-family: Arial, sans-serif;
+    background:var(--bg);
+    color:var(--white);
+    min-height:100vh;
 }
 
-h1 {
-    text-align: center;
-    color: #38bdf8;
+button,input {font:inherit}
+
+/* HEADER */
+
+header {
+    height:72px;
+    background:var(--sidebar);
+    border-bottom:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 28px;
+    position:sticky;
+    top:0;
+    z-index:10;
 }
 
-.dashboard {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 15px;
-    max-width: 900px;
-    margin: 25px auto;
+.logo {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    color:var(--blue);
+    font-size:16px;
+    font-weight:800;
+    letter-spacing:1px;
 }
 
-.card {
-    background: #1e293b;
-    padding: 20px;
-    text-align: center;
-    border-radius: 12px;
-    border: 1px solid #334155;
+.logo-icon {
+    width:39px;
+    height:39px;
+    display:grid;
+    place-items:center;
+    background:#123149;
+    border:1px solid #24536d;
+    border-radius:11px;
+    font-size:22px;
 }
 
-.card h3 {
-    color: #94a3b8;
-    font-size: 15px;
+.online {
+    color:var(--green);
+    background:#12332c;
+    padding:9px 14px;
+    border-radius:20px;
+    font-size:10px;
+    letter-spacing:1px;
 }
 
-.count {
-    font-size: 30px;
-    font-weight: bold;
-    color: #38bdf8;
+/* LOGIN */
+
+.login-page {
+    min-height:calc(100vh - 72px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:
+    radial-gradient(ellipse at top,#123149 0%,transparent 55%),
+    var(--bg);
 }
 
-.total {
-    grid-column: span 3;
-    background: #075985;
+.login-card {
+    width:100%;
+    max-width:430px;
+    background:rgba(16,31,50,.97);
+    border:1px solid #294660;
+    border-radius:20px;
+    padding:38px;
+    box-shadow:0 25px 80px #0008;
 }
 
-.video-box {
-    max-width: 900px;
-    margin: 25px auto;
-    text-align: center;
+.login-icon {
+    width:72px;
+    height:72px;
+    margin:0 auto 23px;
+    display:grid;
+    place-items:center;
+    border-radius:19px;
+    background:#123149;
+    color:var(--cyan);
+    font-size:32px;
 }
 
-video, img {
-    width: 100%;
-    border-radius: 12px;
-    border: 2px solid #334155;
+.login-card h1 {
+    font-size:23px;
+    text-align:center;
+    margin-bottom:10px;
 }
 
-@media(max-width: 600px) {
-    .dashboard {
-        grid-template-columns: repeat(2, 1fr);
+.login-card .sub {
+    color:var(--muted);
+    text-align:center;
+    font-size:12px;
+    line-height:1.8;
+    margin-bottom:27px;
+}
+
+.field-label {
+    display:block;
+    color:#b7c8d9;
+    font-size:12px;
+    margin-bottom:9px;
+}
+
+.login-card input {
+    width:100%;
+    padding:15px;
+    color:white;
+    background:#091727;
+    border:1px solid var(--border);
+    border-radius:9px;
+    outline:none;
+    margin-bottom:16px;
+}
+
+.login-card input:focus {
+    border-color:var(--blue);
+}
+
+.primary-btn {
+    border:0;
+    border-radius:9px;
+    padding:14px 20px;
+    background:linear-gradient(90deg,#0284c7,#06c9e8);
+    color:#031421;
+    font-weight:800;
+    cursor:pointer;
+    transition:.2s;
+}
+
+.primary-btn:hover {
+    filter:brightness(1.1);
+    transform:translateY(-1px);
+}
+
+.login-card .primary-btn {
+    width:100%;
+}
+
+.security {
+    text-align:center;
+    color:#71869d;
+    font-size:10px;
+    margin-top:22px;
+}
+
+.message {
+    background:#7f2525;
+    padding:12px;
+    border-radius:8px;
+    font-size:12px;
+    margin-bottom:15px;
+}
+
+.message.success {
+    background:#14532d;
+}
+
+/* LAYOUT */
+
+.layout {
+    display:flex;
+    min-height:calc(100vh - 72px);
+}
+
+.sidebar {
+    width:245px;
+    flex-shrink:0;
+    background:var(--sidebar);
+    border-right:1px solid var(--border);
+    padding:25px 15px;
+}
+
+.side-title {
+    color:#657e97;
+    font-size:10px;
+    letter-spacing:2px;
+    padding:10px 12px 18px;
+}
+
+.nav {
+    display:block;
+    padding:14px;
+    margin-bottom:7px;
+    border-radius:9px;
+    color:#a8bbcf;
+    text-decoration:none;
+    font-size:13px;
+    transition:.2s;
+}
+
+.nav:hover,.nav.active {
+    background:#123149;
+    color:var(--cyan);
+    border-left:3px solid var(--cyan);
+}
+
+.sidebar-bottom {
+    margin-top:35px;
+    padding:15px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.8;
+}
+
+.main {
+    flex:1;
+    min-width:0;
+    padding:29px;
+}
+
+/* HEADING */
+
+.heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:15px;
+    margin-bottom:26px;
+}
+
+.heading h1 {
+    font-size:25px;
+    font-weight:750;
+}
+
+.heading p {
+    font-size:12px;
+    color:var(--muted);
+    margin-top:8px;
+}
+
+.engine-tag {
+    border:1px solid #28664c;
+    background:#102a27;
+    color:var(--green);
+    padding:11px 14px;
+    border-radius:9px;
+    font-size:11px;
+}
+
+/* PANELS */
+
+.panel {
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:23px;
+    margin-bottom:23px;
+}
+
+.panel-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    margin-bottom:20px;
+}
+
+.panel h2 {
+    color:var(--blue);
+    font-size:15px;
+    letter-spacing:.5px;
+}
+
+.panel-note {
+    color:var(--muted);
+    font-size:10px;
+}
+
+/* STATUS */
+
+.control-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+    margin-bottom:23px;
+}
+
+.control-box {
+    background:linear-gradient(120deg,#102e43,#112137);
+    border:1px solid #28516a;
+    border-radius:12px;
+    padding:21px;
+}
+
+.control-box h3 {
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+.control-box p {
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.8;
+}
+
+.dot {
+    display:inline-block;
+    width:8px;
+    height:8px;
+    background:var(--green);
+    border-radius:50%;
+    margin-right:8px;
+}
+
+/* ANALYTICS */
+
+.stats {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:14px;
+    margin-bottom:22px;
+}
+
+.stat {
+    background:linear-gradient(140deg,#142b43,#101e30);
+    border:1px solid #29435e;
+    border-radius:12px;
+    padding:19px;
+    transition:.2s;
+    min-width:0;
+}
+
+.stat:hover {
+    border-color:var(--blue);
+    transform:translateY(-3px);
+}
+
+.symbol {
+    font-size:25px;
+    margin-bottom:14px;
+}
+
+.stat h3 {
+    font-size:10px;
+    color:var(--muted);
+    font-weight:600;
+    letter-spacing:.5px;
+}
+
+.stat p {
+    font-size:30px;
+    font-weight:800;
+    color:var(--blue);
+    margin:12px 0 6px;
+}
+
+.stat small {
+    color:#71869d;
+    font-size:10px;
+}
+
+.total-card {
+    background:linear-gradient(130deg,#075985,#123149);
+    border-color:#14759a;
+}
+
+/* UPLOAD */
+
+.upload {
+    background:#0a1728;
+    border:2px dashed #31516d;
+    border-radius:13px;
+    padding:35px 20px;
+    text-align:center;
+}
+
+.upload-icon {
+    font-size:40px;
+    margin-bottom:13px;
+}
+
+.upload h3 {
+    font-size:16px;
+    margin-bottom:10px;
+}
+
+.upload p {
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.8;
+}
+
+.file-input {
+    width:100%;
+    max-width:450px;
+    margin:20px auto 10px;
+    display:block;
+    padding:13px;
+    background:#0b192a;
+    color:white;
+    border:1px solid var(--border);
+    border-radius:8px;
+}
+
+.upload button {
+    margin-top:12px;
+}
+
+#fileName {
+    margin-top:12px;
+    color:var(--green);
+}
+
+/* TABLE */
+
+.table-wrap {
+    overflow-x:auto;
+    border:1px solid var(--border);
+    border-radius:9px;
+}
+
+table {
+    width:100%;
+    border-collapse:collapse;
+    min-width:470px;
+}
+
+th {
+    background:#0b192a;
+    color:var(--blue);
+    font-size:10px;
+    text-align:left;
+    padding:15px;
+    letter-spacing:.5px;
+}
+
+td {
+    padding:15px;
+    border-bottom:1px solid #26394d;
+    color:#cbd5e1;
+    font-size:12px;
+}
+
+tr:last-child td {
+    border-bottom:0;
+}
+
+/* VIDEO */
+
+video {
+    width:100%;
+    max-height:480px;
+    background:#000;
+    border:1px solid var(--border);
+    border-radius:10px;
+    margin-top:12px;
+}
+
+.download {
+    display:inline-block;
+    background:#07845c;
+    color:white;
+    text-decoration:none;
+    padding:12px 17px;
+    border-radius:8px;
+    margin-top:15px;
+    font-size:12px;
+}
+
+/* EMPTY STATE */
+
+.empty {
+    text-align:center;
+    padding:35px 15px;
+    color:var(--muted);
+    font-size:12px;
+    line-height:2;
+}
+
+/* FOOTER */
+
+footer {
+    text-align:center;
+    padding:25px;
+    color:#647b94;
+    font-size:10px;
+    border-top:1px solid var(--border);
+}
+
+/* RESPONSIVE */
+
+@media(max-width:1100px) {
+    .stats {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+}
+
+@media(max-width:700px) {
+    header {
+        padding:0 14px;
+        height:65px;
     }
 
-    .total {
-        grid-column: span 2;
+    .logo {
+        font-size:12px;
+    }
+
+    .logo-icon {
+        width:34px;
+        height:34px;
+    }
+
+    .online {
+        font-size:9px;
+        padding:8px;
+    }
+
+    .sidebar {
+        display:none;
+    }
+
+    .main {
+        padding:16px;
+    }
+
+    .heading h1 {
+        font-size:20px;
+    }
+
+    .heading p {
+        font-size:11px;
+    }
+
+    .engine-tag {
+        display:none;
+    }
+
+    .control-grid {
+        grid-template-columns:1fr;
+    }
+
+    .stats {
+        gap:10px;
+    }
+
+    .stat {
+        padding:14px;
+    }
+
+    .stat p {
+        font-size:25px;
+    }
+
+    .panel {
+        padding:16px;
+    }
+
+    .login-card {
+        padding:26px;
+    }
+}
+
+@media(max-width:360px) {
+    .stats {
+        grid-template-columns:1fr;
     }
 }
 </style>
@@ -82,73 +600,352 @@ video, img {
 
 <body>
 
-<h1>AI Traffic Detection System</h1>
+<header>
+    <div class="logo">
+        <div class="logo-icon">◈</div>
+        SMART CITY AI CONTROL
+    </div>
+    <div class="online">● SYSTEM ONLINE</div>
+</header>
 
-<div class="dashboard">
+{% if not logged_in %}
 
-<div class="card">
-<h3>Person</h3>
-<div class="count" id="Person">0</div>
+<section class="login-page">
+    <div class="login-card">
+
+        <div class="login-icon">◈</div>
+
+        <h1>ADMINISTRATOR LOGIN</h1>
+
+        <p class="sub">
+            SMART CITY AI TRAFFIC MANAGEMENT SYSTEM
+            <br>
+            Secure access for authorized administrators.
+        </p>
+
+        {% with messages = get_flashed_messages() %}
+        {% for message in messages %}
+        <div class="message">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
+
+        <form action="/login" method="POST">
+
+            <label class="field-label">ADMIN PASSWORD</label>
+
+            <input
+                type="password"
+                name="password"
+                placeholder="Enter your admin password"
+                autocomplete="current-password"
+                required
+            >
+
+            <button type="submit" class="primary-btn">
+                LOGIN TO DASHBOARD →
+            </button>
+
+        </form>
+
+        <div class="security">
+            🔒 PROTECTED ADMIN ACCESS
+        </div>
+
+    </div>
+</section>
+
+{% else %}
+
+<div class="layout">
+
+<aside class="sidebar">
+
+    <div class="side-title">MAIN MENU</div>
+
+    <a href="#dashboard" class="nav active">▦ &nbsp; Dashboard</a>
+    <a href="#monitoring" class="nav">◉ &nbsp; System Monitoring</a>
+    <a href="#upload" class="nav">⇧ &nbsp; Video Upload</a>
+    <a href="#reports" class="nav">▤ &nbsp; Analytics Reports</a>
+    <a href="#history" class="nav">◷ &nbsp; Detection History</a>
+    <a href="/logout" class="nav">↪ &nbsp; Logout</a>
+
+    <div class="sidebar-bottom">
+        <span style="color:var(--green)">● SYSTEM READY</span>
+        <br>
+        YOLOv8 AI Detection Engine
+        <br>
+        Smart Traffic Analytics
+    </div>
+
+</aside>
+
+<main class="main" id="dashboard">
+
+    <div class="heading">
+        <div>
+            <h1>Traffic Control Dashboard</h1>
+            <p>AI Powered Intelligent Traffic Monitoring & Analytics</p>
+        </div>
+        <div class="engine-tag">● AI ENGINE READY</div>
+    </div>
+
+    <section class="control-grid" id="monitoring">
+
+        <div class="control-box">
+            <h3>◉ AI Traffic Monitoring</h3>
+            <p>
+                YOLOv8 powered object detection, tracking
+                and intelligent traffic analysis.
+            </p>
+        </div>
+
+        <div class="control-box">
+            <h3><span class="dot"></span> System Status</h3>
+            <p>
+                Dashboard connected. Upload a traffic video
+                to start detection and analysis.
+            </p>
+        </div>
+
+    </section>
+
+    <section class="panel" id="upload">
+
+        <div class="panel-heading">
+            <h2>⇧ VIDEO INPUT CENTER</h2>
+            <span class="panel-note">MULTIPLE VIDEO SUPPORT</span>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+        {% for message in messages %}
+        <div class="message success">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
+
+        {% if errors %}
+        {% for error in errors %}
+        <div class="message">{{ error }}</div>
+        {% endfor %}
+        {% endif %}
+
+        <div class="upload">
+
+            <div class="upload-icon">📡</div>
+
+            <h3>Upload Traffic Surveillance Footage</h3>
+
+            <p>
+                Select one or multiple videos for AI processing.
+                <br>
+                Supported: MP4, AVI, MOV, MKV
+            </p>
+
+            <form action="/process"
+                  method="POST"
+                  enctype="multipart/form-data">
+
+                <input
+                    class="file-input"
+                    type="file"
+                    name="videos"
+                    accept=".mp4,.avi,.mov,.mkv"
+                    multiple
+                    required
+                    id="videoFiles"
+                >
+
+                <div id="fileName"></div>
+
+                <button type="submit" class="primary-btn">
+                    START AI DETECTION →
+                </button>
+
+            </form>
+
+        </div>
+
+    </section>
+
+    <section id="reports">
+
+    {% if results %}
+
+    {% for item in results %}
+
+    <div class="panel">
+
+        <div class="panel-heading">
+            <h2>▤ TRAFFIC ANALYTICS REPORT</h2>
+            <span class="panel-note">PROCESSED RESULT</span>
+        </div>
+
+        <p style="font-size:12px;color:var(--muted);margin-bottom:20px">
+            VIDEO SOURCE: {{ item.video }}
+        </p>
+
+        <div class="stats">
+
+            <div class="stat">
+                <div class="symbol">🚗</div>
+                <h3>VEHICLES IN</h3>
+                <p>{{ item.vehicle_in }}</p>
+                <small>Detected entering</small>
+            </div>
+
+            <div class="stat">
+                <div class="symbol">🚙</div>
+                <h3>VEHICLES OUT</h3>
+                <p>{{ item.vehicle_out }}</p>
+                <small>Detected exiting</small>
+            </div>
+
+            <div class="stat">
+                <div class="symbol">📊</div>
+                <h3>ALL OBJECTS IN</h3>
+                <p>{{ item.all_in }}</p>
+                <small>Incoming objects</small>
+            </div>
+
+            <div class="stat">
+                <div class="symbol">📈</div>
+                <h3>ALL OBJECTS OUT</h3>
+                <p>{{ item.all_out }}</p>
+                <small>Outgoing objects</small>
+            </div>
+
+        </div>
+
+        <div class="panel-heading">
+            <h2>OBJECT DETECTION CLASSIFICATION</h2>
+        </div>
+
+        <div class="stats">
+
+            {% for obj in [
+                ("Person","🚶"),
+                ("Bicycle","🚲"),
+                ("Car","🚗"),
+                ("Motorcycle","🏍️"),
+                ("Bus","🚌"),
+                ("Truck","🚚")
+            ] %}
+
+            <div class="stat">
+                <div class="symbol">{{ obj[1] }}</div>
+                <h3>{{ obj[0] | upper }}</h3>
+                <p>
+                    {{ item.counts_in.get(obj[0],0)
+                    + item.counts_out.get(obj[0],0) }}
+                </p>
+                <small>
+                    IN: {{ item.counts_in.get(obj[0],0) }}
+                    | OUT: {{ item.counts_out.get(obj[0],0) }}
+                </small>
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+        <div class="panel-heading" style="margin-top:28px">
+            <h2>DETAILED DETECTION REPORT</h2>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>OBJECT TYPE</th>
+                        <th>IN</th>
+                        <th>OUT</th>
+                        <th>TOTAL</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                {% for obj in [
+                    "Person","Bicycle","Car",
+                    "Motorcycle","Bus","Truck"
+                ] %}
+
+                <tr>
+                    <td>{{ obj }}</td>
+                    <td>{{ item.counts_in.get(obj,0) }}</td>
+                    <td>{{ item.counts_out.get(obj,0) }}</td>
+                    <td>
+                        {{ item.counts_in.get(obj,0)
+                        + item.counts_out.get(obj,0) }}
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+        <div style="margin-top:28px">
+            <h2>PROCESSED VIDEO MONITOR</h2>
+
+            <video controls preload="metadata">
+                <source
+                    src="/view/{{ item.output_video }}"
+                    type="video/mp4">
+                Your browser does not support video playback.
+            </video>
+
+            <a class="download"
+               href="/download/{{ item.output_video }}">
+               ↓ DOWNLOAD PROCESSED VIDEO
+            </a>
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+    {% else %}
+
+    <div class="panel" id="history">
+        <div class="empty">
+            <div style="font-size:35px">📊</div>
+            <h3 style="color:white;margin:10px 0">
+                No Detection Reports Yet
+            </h3>
+            Upload a traffic video to generate your first AI
+            detection report.
+        </div>
+    </div>
+
+    {% endif %}
+
+    </section>
+
+</main>
 </div>
 
-<div class="card">
-<h3>Bicycle</h3>
-<div class="count" id="Bicycle">0</div>
-</div>
+{% endif %}
 
-<div class="card">
-<h3>Car</h3>
-<div class="count" id="Car">0</div>
-</div>
-
-<div class="card">
-<h3>Motorcycle</h3>
-<div class="count" id="Motorcycle">0</div>
-</div>
-
-<div class="card">
-<h3>Bus</h3>
-<div class="count" id="Bus">0</div>
-</div>
-
-<div class="card">
-<h3>Truck</h3>
-<div class="count" id="Truck">0</div>
-</div>
-
-<div class="card total">
-<h3>Total Objects</h3>
-<div class="count" id="Total">0</div>
-</div>
-
-</div>
-
-<div class="video-box">
-<h2>Live Detection</h2>
-<img src="/video_feed" alt="Live Detection Feed">
-</div>
+<footer>
+    SMART CITY AI TRAFFIC MONITORING SYSTEM
+    <br><br>
+    Powered by YOLOv8 & Flask | Intelligent Traffic Analytics
+</footer>
 
 <script>
-async function updateCounts() {
-    try {
-        const response = await fetch("/api/counts");
-        const data = await response.json();
+const fileInput = document.getElementById("videoFiles");
 
-        document.getElementById("Person").textContent = data.Person ?? 0;
-        document.getElementById("Bicycle").textContent = data.Bicycle ?? 0;
-        document.getElementById("Car").textContent = data.Car ?? 0;
-        document.getElementById("Motorcycle").textContent = data.Motorcycle ?? 0;
-        document.getElementById("Bus").textContent = data.Bus ?? 0;
-        document.getElementById("Truck").textContent = data.Truck ?? 0;
-        document.getElementById("Total").textContent = data.Total ?? 0;
+if(fileInput) {
+    fileInput.addEventListener("change", function() {
+        const files = Array.from(this.files);
 
-    } catch(error) {
-        console.error("Count update error:", error);
-    }
+        document.getElementById("fileName").textContent =
+            files.length
+            ? files.length + " video file(s) selected"
+            : "";
+    });
 }
-
-setInterval(updateCounts, 1000);
-updateCounts();
 </script>
 
 </body>
