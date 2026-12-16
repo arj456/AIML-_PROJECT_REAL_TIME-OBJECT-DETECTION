@@ -1,44 +1,63 @@
-import cv2
 import os
-import getpass
+import csv
+import uuid
+import cv2
+
+from datetime import datetime
+from functools import wraps
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    send_from_directory
+)
+
+from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 from ultralytics import YOLO
-from datetime import datetime
+
+
+# =====================================================
+# 1. CONFIGURATION
+# =====================================================
 
 load_dotenv()
-PASSWORD = os.getenv("APP_PASSWORD")
 
-user_password = getpass.getpass("Enter Password: ")
+app = Flask(__name__)
 
-if user_password != PASSWORD:
-    print("Wrong Password!")
-    exit()
+app.secret_key = os.getenv(
+    "FLASK_SECRET_KEY",
+    "change-this-secret-key"
+)
 
-print("Password Correct!")
-# =========================================================
-# 1. LOAD YOLO MODEL
-# =========================================================
+APP_PASSWORD = os.getenv("APP_PASSWORD")
+
+UPLOAD_FOLDER = "static/uploads"
+RESULT_FOLDER = "static/results"
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(RESULT_FOLDER, exist_ok=True)
+
+ALLOWED_EXTENSIONS = {
+    "mp4", "avi", "mov", "mkv"
+}
+
+
+# =====================================================
+# 2. LOAD YOLO MODEL
+# =====================================================
 
 model = YOLO("yolov8s.pt")
 
-# Faster option:
-# model = YOLO("yolov8n.pt")
 
-
-# =========================================================
-# 2. MULTIPLE VIDEO FILES
-# =========================================================
-
-VIDEO_PATHS = [
-    "highway_car.mp4",
-    "highway_car2.mp4"
-
-]
-
-
-# =========================================================
+# =====================================================
 # 3. OBJECT CLASSES
-# =========================================================
+# =====================================================
 
 CLASS_NAMES = {
 
@@ -51,35 +70,72 @@ CLASS_NAMES = {
 
 }
 
+VEHICLE_CLASSES = {
+    "Car",
+    "Motorcycle",
+    "Bus",
+    "Truck"
+}
 
-# =========================================================
+
+# =====================================================
 # 4. COLOUR SETTINGS
-# OpenCV uses BGR format
-# =========================================================
+# =====================================================
 
-BOX_COLOR = (0, 255, 0)             # Green
-COUNTING_LINE_COLOR = (0, 0, 255)  # Red
-EVENT_TEXT_COLOR = (0, 255, 255)   # Yellow
-NORMAL_TEXT_COLOR = (255, 0, 255) # PINK
-CENTER_POINT_COLOR = (255, 0, 0)   # Blue
+BOX_COLOR = (0, 255, 0)
+LINE_COLOR = (0, 0, 255)
+EVENT_COLOR = (0, 255, 255)
+NORMAL_COLOR = (255, 0, 255)
+CENTER_COLOR = (255, 0, 0)
 BLACK = (0, 0, 0)
 
 
-# =========================================================
-# 5. VIDEO TIME FUNCTION
-# =========================================================
+# =====================================================
+# 5. LOGIN PROTECTION
+# =====================================================
+
+def login_required(function):
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+
+        if not session.get("logged_in"):
+
+            return redirect(
+                url_for("login")
+            )
+
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+# =====================================================
+# 6. ALLOWED VIDEO FILES
+# =====================================================
+
+def allowed_file(filename):
+
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower()
+        in ALLOWED_EXTENSIONS
+    )
+
+
+# =====================================================
+# 7. VIDEO TIME FUNCTION
+# =====================================================
 
 def format_time(seconds):
 
-    hours = int(seconds // 3600)
+    seconds = max(0, int(seconds))
 
-    minutes = int(
-        (seconds % 3600) // 60
-    )
+    hours = seconds // 3600
 
-    secs = int(
-        seconds % 60
-    )
+    minutes = (seconds % 3600) // 60
+
+    secs = seconds % 60
 
     return (
         f"{hours:02d}:"
@@ -88,947 +144,884 @@ def format_time(seconds):
     )
 
 
-# =========================================================
-# 6. PROCESS ONE VIDEO
-# =========================================================
+# =====================================================
+# 8. PROCESS VIDEO
+# =====================================================
 
-def process_video(VIDEO_PATH):
+def process_video(video_path, original_name, job_id):
 
-    print("\n")
-    print("==============================================")
-    print("PROCESSING VIDEO")
-    print("==============================================")
-    print("Video:", VIDEO_PATH)
-
-
-    # =====================================================
-    # OPEN VIDEO
-    # =====================================================
-
-    cap = cv2.VideoCapture(VIDEO_PATH)
+    cap = cv2.VideoCapture(video_path)
 
     if not cap.isOpened():
 
-        print("ERROR: Cannot open video.")
-        print("Skipping:", VIDEO_PATH)
+        raise RuntimeError(
+            "Cannot open video: " + original_name
+        )
 
-        return
-
-
-    # =====================================================
-    # GET VIDEO INFORMATION
-    # =====================================================
-
-    FPS = cap.get(
-        cv2.CAP_PROP_FPS
-    )
+    FPS = cap.get(cv2.CAP_PROP_FPS) or 30.0
 
     TOTAL_FRAMES = int(
-        cap.get(
-            cv2.CAP_PROP_FRAME_COUNT
-        )
+        cap.get(cv2.CAP_PROP_FRAME_COUNT)
     )
 
     W = int(
-        cap.get(
-            cv2.CAP_PROP_FRAME_WIDTH
-        )
+        cap.get(cv2.CAP_PROP_FRAME_WIDTH)
     )
 
     H = int(
-        cap.get(
-            cv2.CAP_PROP_FRAME_HEIGHT
-        )
+        cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
     )
-
-
-    # =====================================================
-    # SAFETY CHECK
-    # =====================================================
-
-    if FPS <= 0:
-
-        FPS = 30.0
-
-
-    DURATION = TOTAL_FRAMES / FPS
-
-
-    # =====================================================
-    # PRINT VIDEO INFORMATION
-    # =====================================================
-
-    print("----------------------------------------------")
-    print("Width       :", W)
-    print("Height      :", H)
-    print("FPS         :", round(FPS, 2))
-    print("Total Frame :", TOTAL_FRAMES)
-    print("Duration    :", round(DURATION, 2), "seconds")
-    print("----------------------------------------------")
-
-
-    # =====================================================
-    # CLOSE CAP
-    #
-    # YOLO will open the video itself during tracking.
-    # We only used cap for video information.
-    # =====================================================
 
     cap.release()
 
+    if W <= 0 or H <= 0:
 
-    # =====================================================
-    # COUNTING LINE
-    # =====================================================
+        raise RuntimeError("Invalid video dimensions")
 
     LINE_Y = H // 2
 
-
-    # =====================================================
+    # =================================================
     # COUNTS
-    # =====================================================
+    # =================================================
 
     counts_in = {
-
-        name: 0
-        for name in CLASS_NAMES.values()
-
+        name: 0 for name in CLASS_NAMES.values()
     }
-
 
     counts_out = {
-
-        name: 0
-        for name in CLASS_NAMES.values()
-
+        name: 0 for name in CLASS_NAMES.values()
     }
-
-
-    # =====================================================
-    # TRACKING DATA
-    # =====================================================
 
     previous_positions = {}
 
     object_events = {}
 
+    event_rows = []
 
-    # =====================================================
-    # WINDOW
-    # =====================================================
+    # =================================================
+    # OUTPUT VIDEO
+    # =================================================
 
-    WINDOW_NAME = (
-        "AI Object Tracking & Counting"
+    output_name = (
+        f"{job_id}_"
+        f"{secure_filename(os.path.splitext(original_name)[0])}"
+        f"_annotated.mp4"
     )
 
-
-    cv2.namedWindow(
-        WINDOW_NAME,
-        cv2.WINDOW_NORMAL
+    output_path = os.path.join(
+        RESULT_FOLDER,
+        output_name
     )
 
+    writer = cv2.VideoWriter(
 
-    cv2.resizeWindow(
-        WINDOW_NAME,
-        1400,
-        800
+        output_path,
+
+        cv2.VideoWriter_fourcc(*"mp4v"),
+
+        FPS,
+
+        (W, H)
+
     )
 
+    if not writer.isOpened():
 
-    # =====================================================
-    # FRAME COUNTER
-    # =====================================================
+        raise RuntimeError(
+            "Cannot create output video"
+        )
 
     frame_counter = 0
 
+    try:
 
-    # =====================================================
-    # YOLO TRACKING
-    # =====================================================
+        # =============================================
+        # YOLO TRACKING
+        # =============================================
 
-    for result in model.track(
+        for result in model.track(
 
-        source=VIDEO_PATH,
+            source=video_path,
 
-        stream=True,
+            stream=True,
 
-        classes=[
-            0,
-            1,
-            2,
-            3,
-            5,
-            7
-        ],
+            classes=list(CLASS_NAMES.keys()),
 
-        imgsz=640,
+            imgsz=640,
 
-        persist=False,
+            persist=False,
 
-        tracker="bytetrack.yaml"
+            tracker="bytetrack.yaml",
 
-    ):
-
-
-        # =================================================
-        # CURRENT FRAME
-        # =================================================
-
-        frame = result.orig_img
-
-        frame_counter += 1
-
-
-        # =================================================
-        # VIDEO TIME
-        # =================================================
-
-        video_seconds = (
-            frame_counter / FPS
-        )
-
-        video_time = format_time(
-            video_seconds
-        )
-
-
-        # =================================================
-        # CURRENT REAL TIME
-        # =================================================
-
-        real_time = datetime.now().strftime(
-            "%H:%M:%S"
-        )
-
-
-        # =================================================
-        # COUNTING LINE
-        # =================================================
-
-        cv2.line(
-
-            frame,
-
-            (0, LINE_Y),
-
-            (W, LINE_Y),
-
-            COUNTING_LINE_COLOR,
-
-            3
-
-        )
-
-
-        cv2.putText(
-
-            frame,
-
-            "COUNTING LINE",
-
-            (20, LINE_Y - 10),
-
-            cv2.FONT_HERSHEY_SIMPLEX,
-
-            0.7,
-
-            COUNTING_LINE_COLOR,
-
-            2
-
-        )
-
-
-        # =================================================
-        # GET DETECTIONS
-        # =================================================
-
-        if (
-
-            result.boxes is not None
-
-            and result.boxes.id is not None
+            verbose=False
 
         ):
 
+            frame = result.orig_img.copy()
 
-            # =============================================
-            # BOXES
-            # =============================================
+            frame_counter += 1
 
-            boxes = (
-                result.boxes.xyxy
-                .cpu()
-                .numpy()
+            video_time = format_time(
+                frame_counter / FPS
             )
 
-
-            # =============================================
-            # TRACK IDS
-            # =============================================
-
-            track_ids = (
-                result.boxes.id
-                .cpu()
-                .numpy()
-                .astype(int)
+            real_time = datetime.now().strftime(
+                "%Y-%m-%d %H:%M:%S"
             )
 
+            # =========================================
+            # COUNTING LINE
+            # =========================================
 
-            # =============================================
-            # CLASS IDS
-            # =============================================
+            cv2.line(
 
-            class_ids = (
-                result.boxes.cls
-                .cpu()
-                .numpy()
-                .astype(int)
-            )
+                frame,
 
+                (0, LINE_Y),
 
-            # =============================================
-            # PROCESS EVERY OBJECT
-            # =============================================
+                (W, LINE_Y),
 
-            for box, track_id, class_id in zip(
+                LINE_COLOR,
 
-                boxes,
-
-                track_ids,
-
-                class_ids
-
-            ):
-
-
-                # =========================================
-                # OBJECT NAME
-                # =========================================
-
-                object_name = CLASS_NAMES.get(
-
-                    class_id,
-
-                    "Unknown"
-
-                )
-
-
-                # =========================================
-                # BOX COORDINATES
-                # =========================================
-
-                x1, y1, x2, y2 = map(
-                    int,
-                    box
-                )
-
-
-                # =========================================
-                # CENTER POINT
-                # =========================================
-
-                center_x = int(
-                    (x1 + x2) / 2
-                )
-
-                center_y = int(
-                    (y1 + y2) / 2
-                )
-
-
-                # =========================================
-                # NEW OBJECT
-                # =========================================
-
-                if track_id not in previous_positions:
-
-
-                    previous_positions[
-                        track_id
-                    ] = center_y
-
-
-                    object_events[
-                        track_id
-                    ] = {
-
-                        "class":
-                            object_name,
-
-                        "status":
-                            "TRACKING",
-
-                        "video_time":
-                            "--:--:--",
-
-                        "real_time":
-                            "--:--:--"
-
-                    }
-
-
-                # =========================================
-                # PREVIOUS POSITION
-                # =========================================
-
-                previous_y = previous_positions[
-                    track_id
-                ]
-
-
-                # =================================================
-                # TOP -> BOTTOM = IN
-                # =================================================
-
-                if (
-
-                    previous_y < LINE_Y
-
-                    and center_y >= LINE_Y
-
-                ):
-
-
-                    if (
-
-                        object_events[
-                            track_id
-                        ]["status"] == "TRACKING"
-
-                    ):
-
-
-                        event_video_time = format_time(
-
-                            frame_counter / FPS
-
-                        )
-
-
-                        event_real_time = (
-                            datetime.now().strftime(
-                                "%H:%M:%S"
-                            )
-                        )
-
-
-                        counts_in[
-                            object_name
-                        ] += 1
-
-
-                        object_events[
-                            track_id
-                        ] = {
-
-                            "class":
-                                object_name,
-
-                            "status":
-                                "IN",
-
-                            "video_time":
-                                event_video_time,
-
-                            "real_time":
-                                event_real_time
-
-                        }
-
-
-                # =================================================
-                # BOTTOM -> TOP = OUT
-                # =================================================
-
-                elif (
-
-                    previous_y > LINE_Y
-
-                    and center_y <= LINE_Y
-
-                ):
-
-
-                    if (
-
-                        object_events[
-                            track_id
-                        ]["status"] == "TRACKING"
-
-                    ):
-
-
-                        event_video_time = format_time(
-
-                            frame_counter / FPS
-
-                        )
-
-
-                        event_real_time = (
-                            datetime.now().strftime(
-                                "%H:%M:%S"
-                            )
-                        )
-
-
-                        counts_out[
-                            object_name
-                        ] += 1
-
-
-                        object_events[
-                            track_id
-                        ] = {
-
-                            "class":
-                                object_name,
-
-                            "status":
-                                "OUT",
-
-                            "video_time":
-                                event_video_time,
-
-                            "real_time":
-                                event_real_time
-
-                        }
-
-
-                # =================================================
-                # UPDATE POSITION
-                # =================================================
-
-                previous_positions[
-                    track_id
-                ] = center_y
-
-
-                # =================================================
-                # DRAW BOUNDING BOX
-                # =================================================
-
-                cv2.rectangle(
-
-                    frame,
-
-                    (x1, y1),
-
-                    (x2, y2),
-
-                    BOX_COLOR,
-
-                    2
-
-                )
-
-
-                # =================================================
-                # GET EVENT INFORMATION
-                # =================================================
-
-                event = object_events[
-                    track_id
-                ]
-
-
-                status = event[
-                    "status"
-                ]
-
-
-                event_video_time = event[
-                    "video_time"
-                ]
-
-
-                event_real_time = event[
-                    "real_time"
-                ]
-
-
-                # =================================================
-                # CREATE LABEL
-                # =================================================
-
-                if status == "TRACKING":
-
-
-                    label = (
-
-                        f"{object_name} "
-
-                        f"ID:{track_id}"
-
-                    )
-
-
-                    text_color = (
-                        NORMAL_TEXT_COLOR
-                    )
-
-
-                else:
-
-
-                    label = (
-
-                        f"{object_name} "
-
-                        f"ID:{track_id} "
-
-                        f"{status} "
-
-                        f"V:{event_video_time} "
-
-                        f"C:{event_real_time}"
-
-                    )
-
-
-                    text_color = (
-                        EVENT_TEXT_COLOR
-                    )
-
-
-                # =================================================
-                # LABEL SIZE
-                # =================================================
-
-                (
-                    text_w,
-                    text_h
-                ), baseline = cv2.getTextSize(
-
-                    label,
-
-                    cv2.FONT_HERSHEY_SIMPLEX,
-
-                    0.50,
-
-                    2
-
-                )
-
-
-                # =================================================
-                # LABEL POSITION
-                # =================================================
-
-                label_y = max(
-
-                    y1 - 10,
-
-                    text_h + 10
-
-                )
-
-
-                # =================================================
-                # LABEL BACKGROUND
-                # =================================================
-
-                cv2.rectangle(
-
-                    frame,
-
-                    (
-
-                        x1,
-
-                        label_y - text_h - 8
-
-                    ),
-
-                    (
-
-                        x1 + text_w + 8,
-
-                        label_y + baseline - 5
-
-                    ),
-
-                    BLACK,
-
-                    -1
-
-                )
-
-
-                # =================================================
-                # LABEL TEXT
-                # =================================================
-
-                cv2.putText(
-
-                    frame,
-
-                    label,
-
-                    (
-
-                        x1 + 3,
-
-                        label_y - 5
-
-                    ),
-
-                    cv2.FONT_HERSHEY_SIMPLEX,
-
-                    0.50,
-
-                    text_color,
-
-                    2
-
-                )
-
-
-                # =================================================
-                # CENTER POINT
-                # =================================================
-
-                cv2.circle(
-
-                    frame,
-
-                    (
-
-                        center_x,
-
-                        center_y
-
-                    ),
-
-                    4,
-
-                    CENTER_POINT_COLOR,
-
-                    -1
-
-                )
-
-
-        # =====================================================
-        # LIVE COUNT PANEL
-        # =====================================================
-
-        panel_y = 35
-
-
-        cv2.putText(
-
-            frame,
-
-            "LIVE OBJECT COUNT",
-
-            (20, panel_y),
-
-            cv2.FONT_HERSHEY_SIMPLEX,
-
-            0.65,
-
-            EVENT_TEXT_COLOR,
-
-            2
-
-        )
-
-
-        panel_y += 28
-
-
-        for object_name in CLASS_NAMES.values():
-
-
-            text = (
-
-                f"{object_name}: "
-
-                f"IN {counts_in[object_name]} "
-
-                f"| OUT {counts_out[object_name]}"
+                3
 
             )
-
 
             cv2.putText(
 
                 frame,
 
-                text,
+                "COUNTING LINE",
 
-                (20, panel_y),
+                (15, max(25, LINE_Y - 10)),
 
                 cv2.FONT_HERSHEY_SIMPLEX,
 
-                0.50,
+                0.65,
 
-                NORMAL_TEXT_COLOR,
+                LINE_COLOR,
 
                 2
 
             )
 
+            # =========================================
+            # DETECTIONS
+            # =========================================
+
+            if (
+
+                result.boxes is not None
+
+                and result.boxes.id is not None
+
+            ):
+
+                boxes = (
+                    result.boxes.xyxy.cpu().numpy()
+                )
+
+                track_ids = (
+                    result.boxes.id.cpu()
+                    .numpy()
+                    .astype(int)
+                )
+
+                class_ids = (
+                    result.boxes.cls.cpu()
+                    .numpy()
+                    .astype(int)
+                )
+
+                # =====================================
+                # PROCESS OBJECTS
+                # =====================================
+
+                for box, track_id, class_id in zip(
+
+                    boxes,
+
+                    track_ids,
+
+                    class_ids
+
+                ):
+
+                    object_name = CLASS_NAMES.get(
+                        int(class_id),
+                        "Unknown"
+                    )
+
+                    x1, y1, x2, y2 = map(
+                        int,
+                        box
+                    )
+
+                    center_x = (x1 + x2) // 2
+
+                    center_y = (y1 + y2) // 2
+
+                    # =================================
+                    # NEW OBJECT
+                    # =================================
+
+                    if track_id not in previous_positions:
+
+                        previous_positions[track_id] = center_y
+
+                        object_events[track_id] = {
+
+                            "class": object_name,
+
+                            "status": "TRACKING"
+
+                        }
+
+                    previous_y = previous_positions[
+                        track_id
+                    ]
+
+                    status = object_events[
+                        track_id
+                    ]["status"]
+
+                    direction = None
+
+                    # =================================
+                    # TOP TO BOTTOM = IN
+                    # =================================
+
+                    if status == "TRACKING":
+
+                        if (
+                            previous_y < LINE_Y
+                            and center_y >= LINE_Y
+                        ):
+
+                            direction = "IN"
+
+                        # =============================
+                        # BOTTOM TO TOP = OUT
+                        # =============================
+
+                        elif (
+                            previous_y > LINE_Y
+                            and center_y <= LINE_Y
+                        ):
+
+                            direction = "OUT"
+
+                    # =================================
+                    # REGISTER EVENT
+                    # =================================
+
+                    if direction:
+
+                        if direction == "IN":
+
+                            counts_in[object_name] += 1
+
+                        else:
+
+                            counts_out[object_name] += 1
+
+                        object_events[track_id][
+                            "status"
+                        ] = direction
+
+                        event_rows.append({
+
+                            "video": original_name,
+
+                            "track_id": track_id,
+
+                            "object": object_name,
+
+                            "direction": direction,
+
+                            "video_time": video_time,
+
+                            "recorded_at": real_time
+
+                        })
+
+                    previous_positions[track_id] = center_y
+
+                    # =================================
+                    # DRAW BOX
+                    # =================================
+
+                    cv2.rectangle(
+
+                        frame,
+
+                        (x1, y1),
+
+                        (x2, y2),
+
+                        BOX_COLOR,
+
+                        2
+
+                    )
+
+                    status = object_events[
+                        track_id
+                    ]["status"]
+
+                    text_color = (
+                        EVENT_COLOR
+                        if status != "TRACKING"
+                        else NORMAL_COLOR
+                    )
+
+                    label = (
+                        f"{object_name} "
+                        f"ID:{track_id} "
+                        f"{status}"
+                    )
+
+                    cv2.putText(
+
+                        frame,
+
+                        label,
+
+                        (x1, max(20, y1 - 8)),
+
+                        cv2.FONT_HERSHEY_SIMPLEX,
+
+                        0.5,
+
+                        text_color,
+
+                        2
+
+                    )
+
+                    cv2.circle(
+
+                        frame,
+
+                        (center_x, center_y),
+
+                        4,
+
+                        CENTER_COLOR,
+
+                        -1
+
+                    )
+
+            # =========================================
+            # LIVE COUNT PANEL ON VIDEO
+            # =========================================
+
+            panel_y = 28
+
+            cv2.putText(
+
+                frame,
+
+                "LIVE OBJECT COUNT",
+
+                (15, panel_y),
+
+                cv2.FONT_HERSHEY_SIMPLEX,
+
+                0.65,
+
+                EVENT_COLOR,
+
+                2
+
+            )
 
             panel_y += 25
 
+            for name in CLASS_NAMES.values():
 
-        # =====================================================
-        # VIDEO TIME
-        # =====================================================
+                text = (
 
-        cv2.putText(
+                    f"{name}: "
 
-            frame,
+                    f"IN {counts_in[name]} "
 
-            f"Video Time: {video_time}",
+                    f"| OUT {counts_out[name]}"
 
-            (W - 310, 35),
+                )
 
-            cv2.FONT_HERSHEY_SIMPLEX,
+                cv2.putText(
 
-            0.65,
+                    frame,
 
-            NORMAL_TEXT_COLOR,
+                    text,
 
-            2
+                    (15, panel_y),
 
+                    cv2.FONT_HERSHEY_SIMPLEX,
+
+                    0.45,
+
+                    NORMAL_COLOR,
+
+                    1
+
+                )
+
+                panel_y += 20
+
+            # =========================================
+            # VIDEO TIME
+            # =========================================
+
+            cv2.putText(
+
+                frame,
+
+                f"Video Time: {video_time}",
+
+                (max(10, W - 260), 28),
+
+                cv2.FONT_HERSHEY_SIMPLEX,
+
+                0.55,
+
+                NORMAL_COLOR,
+
+                2
+
+            )
+
+            # =========================================
+            # WRITE FRAME
+            # =========================================
+
+            writer.write(frame)
+
+    finally:
+
+        writer.release()
+
+    # =================================================
+    # FINAL RESULT
+    # =================================================
+
+    total_in = sum(counts_in.values())
+
+    total_out = sum(counts_out.values())
+
+    vehicle_in = sum(
+        counts_in[n] for n in VEHICLE_CLASSES
+    )
+
+    vehicle_out = sum(
+        counts_out[n] for n in VEHICLE_CLASSES
+    )
+
+    return {
+
+        "video": original_name,
+
+        "output_video": output_name,
+
+        "fps": round(FPS, 2),
+
+        "frames": TOTAL_FRAMES,
+
+        "duration": format_time(
+            TOTAL_FRAMES / FPS
+        ),
+
+        "counts_in": counts_in,
+
+        "counts_out": counts_out,
+
+        "total_in": total_in,
+
+        "total_out": total_out,
+
+        "vehicle_in": vehicle_in,
+
+        "vehicle_out": vehicle_out,
+
+        "events": event_rows
+
+    }
+
+
+# =====================================================
+# 9. GENERATE CSV REPORT
+# =====================================================
+
+def generate_report(job_id, results):
+
+    summary_name = f"{job_id}_summary.csv"
+
+    events_name = f"{job_id}_events.csv"
+
+    summary_path = os.path.join(
+        RESULT_FOLDER,
+        summary_name
+    )
+
+    events_path = os.path.join(
+        RESULT_FOLDER,
+        events_name
+    )
+
+    # =============================================
+    # SUMMARY REPORT
+    # =============================================
+
+    with open(
+        summary_path,
+        "w",
+        newline="",
+        encoding="utf-8-sig"
+    ) as file:
+
+        writer = csv.writer(file)
+
+        writer.writerow([
+
+            "Video",
+
+            "Object",
+
+            "IN",
+
+            "OUT"
+
+        ])
+
+        for item in results:
+
+            for name in CLASS_NAMES.values():
+
+                writer.writerow([
+
+                    item["video"],
+
+                    name,
+
+                    item["counts_in"][name],
+
+                    item["counts_out"][name]
+
+                ])
+
+            writer.writerow([
+
+                item["video"],
+
+                "TOTAL VEHICLES",
+
+                item["vehicle_in"],
+
+                item["vehicle_out"]
+
+            ])
+
+    # =============================================
+    # EVENT REPORT
+    # =============================================
+
+    with open(
+        events_path,
+        "w",
+        newline="",
+        encoding="utf-8-sig"
+    ) as file:
+
+        fields = [
+
+            "video",
+
+            "track_id",
+
+            "object",
+
+            "direction",
+
+            "video_time",
+
+            "recorded_at"
+
+        ]
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=fields
         )
 
+        writer.writeheader()
 
-        # =====================================================
-        # CURRENT TIME
-        # =====================================================
+        for item in results:
 
-        cv2.putText(
+            writer.writerows(
+                item["events"]
+            )
 
-            frame,
+    return summary_name, events_name
 
-            f"Current Time: {real_time}",
 
-            (W - 310, 65),
+# =====================================================
+# 10. LOGIN PAGE
+# =====================================================
 
-            cv2.FONT_HERSHEY_SIMPLEX,
+@app.route("/login", methods=["GET", "POST"])
+def login():
 
-            0.65,
+    if not APP_PASSWORD:
 
-            NORMAL_TEXT_COLOR,
+        return "APP_PASSWORD missing in .env file", 500
 
-            2
+    if request.method == "POST":
 
+        password = request.form.get(
+            "password",
+            ""
         )
 
+        if password == APP_PASSWORD:
 
-        # =====================================================
-        # VIDEO NAME
-        # =====================================================
+            session["logged_in"] = True
 
-        cv2.putText(
+            return redirect(
+                url_for("home")
+            )
 
-            frame,
+        flash("Wrong Password!")
 
-            f"Video: {VIDEO_PATH}",
-
-            (20, H - 20),
-
-            cv2.FONT_HERSHEY_SIMPLEX,
-
-            0.55,
-
-            NORMAL_TEXT_COLOR,
-
-            2
-
-        )
-
-
-        # =====================================================
-        # DISPLAY VIDEO
-        # =====================================================
-
-        cv2.imshow(
-
-            WINDOW_NAME,
-
-            frame
-
-        )
-
-
-        # =====================================================
-        # ESC = STOP EVERYTHING
-        # =====================================================
-
-        key = cv2.waitKey(1) & 0xFF
-
-
-        if key == 27:
-
-            cv2.destroyAllWindows()
-
-            return
-
-
-    # =====================================================
-    # FINAL RESULT FOR THIS VIDEO
-    # =====================================================
-
-    print("\n")
-    print("==============================================")
-    print("FINAL RESULT")
-    print("==============================================")
-
-    print("Video:", VIDEO_PATH)
-
-    print("----------------------------------------------")
-
-
-    for object_name in CLASS_NAMES.values():
-
-        print(
-
-            f"{object_name:<12}"
-
-            f" IN: {counts_in[object_name]:<5}"
-
-            f" OUT: {counts_out[object_name]}"
-
-        )
-
-
-    print("==============================================")
-
-
-    # =====================================================
-    # CLOSE WINDOW
-    # =====================================================
-
-    cv2.destroyAllWindows()
-
-
-# =========================================================
-# 7. PROCESS ALL VIDEOS
-# =========================================================
-
-for VIDEO_PATH in VIDEO_PATHS:
-
-    process_video(
-        VIDEO_PATH
+    return render_template(
+        "index.html",
+        logged_in=False
     )
 
 
-# =========================================================
-# 8. ALL VIDEOS COMPLETED
-# =========================================================
+# =====================================================
+# 11. HOME DASHBOARD
+# =====================================================
 
-cv2.destroyAllWindows()
+@app.route("/")
+@login_required
+def home():
+
+    return render_template(
+        "index.html",
+        logged_in=True
+    )
 
 
-print("\n")
-print("==============================================")
-print("ALL VIDEOS PROCESSED SUCCESSFULLY")
-print("==============================================")
+# =====================================================
+# 12. LOGOUT
+# =====================================================
+
+@app.route("/logout")
+def logout():
+
+    session.clear()
+
+    return redirect(
+        url_for("login")
+    )
+
+
+# =====================================================
+# 13. UPLOAD AND PROCESS VIDEOS
+# =====================================================
+
+@app.route("/process", methods=["POST"])
+@login_required
+def process():
+
+    files = request.files.getlist("videos")
+
+    files = [
+        f for f in files
+        if f and f.filename
+    ]
+
+    if not files:
+
+        flash("Please upload a video.")
+
+        return redirect(
+            url_for("home")
+        )
+
+    job_id = uuid.uuid4().hex[:10]
+
+    results = []
+
+    errors = []
+
+    for uploaded in files:
+
+        if not allowed_file(uploaded.filename):
+
+            errors.append(
+                uploaded.filename + ": Invalid format"
+            )
+
+            continue
+
+        original_name = secure_filename(
+            uploaded.filename
+        )
+
+        saved_name = (
+            f"{job_id}_"
+            f"{uuid.uuid4().hex[:6]}_"
+            f"{original_name}"
+        )
+
+        saved_path = os.path.join(
+            UPLOAD_FOLDER,
+            saved_name
+        )
+
+        uploaded.save(saved_path)
+
+        try:
+
+            result = process_video(
+
+                saved_path,
+
+                original_name,
+
+                job_id
+
+            )
+
+            results.append(result)
+
+        except Exception as error:
+
+            errors.append(
+                f"{original_name}: {error}"
+            )
+
+    if not results:
+
+        return render_template(
+
+            "index.html",
+
+            logged_in=True,
+
+            errors=errors
+
+        )
+
+    # =============================================
+    # GENERATE REPORT
+    # =============================================
+
+    summary_file, events_file = generate_report(
+        job_id,
+        results
+    )
+
+    totals = {
+
+        "vehicle_in": sum(
+            r["vehicle_in"] for r in results
+        ),
+
+        "vehicle_out": sum(
+            r["vehicle_out"] for r in results
+        ),
+
+        "car_in": sum(
+            r["counts_in"]["Car"] for r in results
+        ),
+
+        "car_out": sum(
+            r["counts_out"]["Car"] for r in results
+        ),
+
+        "all_in": sum(
+            r["total_in"] for r in results
+        ),
+
+        "all_out": sum(
+            r["total_out"] for r in results
+        )
+
+    }
+
+    return render_template(
+
+        "index.html",
+
+        logged_in=True,
+
+        results=results,
+
+        totals=totals,
+
+        summary_file=summary_file,
+
+        events_file=events_file,
+
+        errors=errors
+
+    )
+
+
+# =====================================================
+# 14. DOWNLOAD REPORT / VIDEO
+# =====================================================
+
+@app.route("/download/<path:filename>")
+@login_required
+def download(filename):
+
+    return send_from_directory(
+
+        RESULT_FOLDER,
+
+        filename,
+
+        as_attachment=True
+
+    )
+
+
+# =====================================================
+# 15. VIEW PROCESSED VIDEO
+# =====================================================
+
+@app.route("/view/<path:filename>")
+@login_required
+def view_video(filename):
+
+    return send_from_directory(
+
+        RESULT_FOLDER,
+
+        filename,
+
+        as_attachment=False
+
+    )
+
+
+# =====================================================
+# 16. RUN WEBSITE
+# =====================================================
+
+if __name__ == "__main__":
+
+    app.run(
+
+        host="0.0.0.0",
+
+        port=5000,
+
+        debug=False
+
+    )
