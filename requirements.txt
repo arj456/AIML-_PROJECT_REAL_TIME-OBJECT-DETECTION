@@ -1,4 +1,4 @@
 Flask
-opencv-python
+opencv-python-headless
 ultralytics
 python-dotenv
