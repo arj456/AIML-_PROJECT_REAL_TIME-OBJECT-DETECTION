@@ -2,3 +2,4 @@ Flask
 opencv-python-headless
 ultralytics
 python-dotenv
+numpy
